@@ -46,7 +46,7 @@ export const labels: Record<Module, string> = {
 const access: Record<Exclude<LogisticsRole, "administrador">, readonly Module[]> = {
   bodega: ["inicio", "turno", "alertas", "destinos", "guias", "errores", "insumos", "mapa", "tareas"],
   pqrs: ["inicio", "turno", "alertas", "destinos", "errores", "pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones"],
-  recuperacion: ["inicio", "destinos", "seguimiento"],
+  recuperacion: ["inicio", "destinos"],
 };
 export const canAccess = (role: LogisticsRole, module: Module) =>
   module === "perfil" || (module === "asistente" && role !== "bodega") || role === "administrador" || access[role].includes(module);

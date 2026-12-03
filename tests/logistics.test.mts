@@ -54,8 +54,9 @@ test("PWA y escritorio usan la misma matriz con cuatro perfiles", () => {
   assert.equal(canAccess("bodega", "asistente"), false);
   assert.equal(canAccess("pqrs", "asistente"), true);
   assert.equal(canAccess("recuperacion", "asistente"), true);
+  assert.equal(canAccess("administrador", "seguimiento"), true);
   assert.equal(canAccess("pqrs", "seguimiento"), true);
-  assert.equal(canAccess("recuperacion", "seguimiento"), true);
+  assert.equal(canAccess("recuperacion", "seguimiento"), false);
   assert.equal(canAccess("pqrs", "destinos"), true);
   assert.equal(canManagePackingErrors("pqrs"), true);
   assert.equal(canManagePackingErrors("bodega"), false);

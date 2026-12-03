@@ -24,7 +24,7 @@ const shortcuts: Record<LogisticsProfile["role"], Module[]> = {
   administrador: ["inicio", "guias", "pqrs", "turno"],
   bodega: ["inicio", "guias", "turno", "insumos"],
   pqrs: ["inicio", "pqrs", "novedades", "turno"],
-  recuperacion: ["inicio", "seguimiento", "destinos"],
+  recuperacion: ["inicio", "destinos"],
 };
 
 export function ModuleEmblem({ id }: { id: Module }) {

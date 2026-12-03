@@ -11,7 +11,7 @@
   --muted-foreground: #c0caca;
 }
 [data-module]:is([data-module="guias"], [data-module="mapa"], [data-module="insumos"]) { --area: #c5b7fc; }
-[data-module]:is([data-module="tareas"], [data-module="turno"], [data-module="ventas"]) { --area: #ffd184; }
+[data-module]:is([data-module="tareas"], [data-module="turno"]) { --area: #ffd184; }
 [data-module]:is([data-module="pqrs"], [data-module="novedades"], [data-module="errores"], [data-module="alertas"]) { --area: #ffae98; }
 [data-module]:is([data-module="oficina"], [data-module="seguimiento"], [data-module="destinos"]) { --area: #8bd8ed; }
 [data-module]:is([data-module="administracion"], [data-module="perfil"], [data-module="asistente"]) { --area: #d9bcf3; }
@@ -39,14 +39,12 @@
 .heading:not([data-board]) .eyebrow::before { background: currentColor; }
 .heading:not([data-board]) .heading-copy h1 { font-size: clamp(27px, 3vw, 44px); letter-spacing: -.045em; line-height: 1.05; }
 .heading .header-logybot { color: var(--foreground); }
-.heading .heading-actions:empty { display: none; }
 .heading :is(a,button):focus-visible { outline-color: #172027; }
 
 .app-shell .sidebar { background: linear-gradient(155deg, #233034, #141d21 47%, #11191c); }
 .sidebar .brand-link { padding-bottom: 12px; border-bottom: 2px solid var(--area-edge); }
 .sidebar .nav-link svg, .log-menu-panel .nav-link svg { color: var(--area); }
-.sidebar .nav-link[aria-current="page"], .log-menu-panel .nav-link[aria-current="page"],
-.mobile-nav .nav-link[aria-current="page"] {
+.sidebar .nav-link[aria-current="page"], .log-menu-panel .nav-link[aria-current="page"] {
   color: #182126; background: var(--area); box-shadow: none;
 }
 .sidebar .nav-link[aria-current="page"] svg, .log-menu-panel .nav-link[aria-current="page"] svg { color: inherit; }
@@ -93,10 +91,6 @@
 .assistant-bubble-user { background: #d9bcf3; color: #291d32; }
 .assistant-form, .floating-logybot-panel .card-header { background: #25252c; border-color: #494252; }
 .floating-logybot-panel { border-color: #7b6988; }
-
-[data-module="ventas"] .metric-grid .metric { border-top: 3px solid #c5b7fc; background: #292837; }
-[data-module="ventas"] .metric-grid .metric:nth-child(3) { border-color: #9ee7cb; background: #20322b; }
-[data-module="ventas"] .metric-grid .metric:nth-child(4) { border-color: #ffae98; background: #372a26; }
 .route-loading-card { border-color: #52625d; background: linear-gradient(145deg, #293c35, #182024 66%); }
 
 @media (max-width: 720px) {

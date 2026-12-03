@@ -642,7 +642,10 @@ export async function createLogisticsUser(form: FormData) {
     redirect(destination("usuario-validacion"));
   }
   const notice = await createLogisticsAccount(actor.id, { email, name, ...access, password, avatar })
-    .catch(() => "usuario-error" as const);
+    .catch(() => {
+      console.warn("No se pudo completar el alta de un usuario del portal");
+      return "usuario-error" as const;
+    });
   if (notice === "usuario-creado") revalidatePath("/");
   redirect(destination(notice));
 }

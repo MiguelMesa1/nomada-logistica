@@ -93,6 +93,8 @@ const messages: Record<string, string> = {
   "usuario-existe": "Ya hay una cuenta con ese correo. Revisa los usuarios existentes.",
   "usuario-validacion": "Revisa el correo, el nombre, los roles y la contraseña. La contraseña debe cumplir la política de acceso.",
   "usuario-config": "Falta configurar el acceso de administración a InsForge para crear cuentas.",
+  "usuario-auth-permiso": "InsForge rechazó el alta administrativa. Revisa la credencial de administración del portal.",
+  "usuario-auth-limite": "InsForge limitó temporalmente las solicitudes de alta. Espera antes de volver a intentarlo.",
   "usuario-error": "No se pudo crear el usuario. Intenta de nuevo.",
   "usuario-incompleto": "No se pudo confirmar el alta. Revisa la cuenta en InsForge antes de volver a intentarlo.",
   "usuario-demo": "El alta de usuarios está disponible en el portal con una cuenta administradora real.",

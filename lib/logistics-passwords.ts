@@ -41,7 +41,8 @@ export async function changeLogisticsPassword(actorId: string, targetId: string,
     ), changed as (
       update auth.users target set password=$3, updated_at=now()
       where target.id=$2 and exists (select 1 from authorized)
-        and exists (select 1 from logistica.users where id=target.id)
+        and exists (select 1 from logistica.users profile where profile.id=target.id
+          and (not profile.self_managed or target.id=$1))
         and (target.id=$1 or not exists (select 1 from nomada.profiles sales where sales.id=target.id))
         and exists (select 1 from auth.users where id=$1 and password=$4)
         and (target.id<>$1 or target.password=$4)

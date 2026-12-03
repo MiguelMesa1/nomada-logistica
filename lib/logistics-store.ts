@@ -712,10 +712,12 @@ export async function changeUser(id: string, name: string, access: { role: Logis
   return Boolean((await database().query(`with authorized as materialized (
     select id from logistica.users where id=$5::uuid and active and (role='administrador' or 'administrador'=any(extra_roles)) for update
   ), changed as (
-    insert into logistica.users(id,name,role,active,extra_roles)
+    insert into logistica.users as account(id,name,role,active,extra_roles)
     select $1::uuid,$2,$3::text,$4::boolean,$6::text[] from authorized
     where $1::uuid<>authorized.id or ($4::boolean and ($3='administrador' or 'administrador'=any($6::text[])))
-    on conflict(id) do update set name=excluded.name,role=excluded.role,active=excluded.active,extra_roles=excluded.extra_roles returning id
+    on conflict(id) do update set name=excluded.name,role=excluded.role,active=excluded.active,extra_roles=excluded.extra_roles
+    where not account.self_managed or account.id=$5::uuid
+    returning id
   ) insert into logistica.audit(actor,action,target) select $5::uuid::text,'Actualizó acceso',id::text from changed`,
     [id, name, access.role, active, actor.id, access.extraRoles])).rowCount);
 }

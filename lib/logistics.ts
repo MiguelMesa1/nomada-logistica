@@ -7,6 +7,7 @@ export const roles = {
 export type LogisticsRole = keyof typeof roles;
 export type LogisticsProfile = {
   id: string; name: string; role: LogisticsRole; active: boolean; avatar_id?: number | null; email?: string;
+  self_managed?: boolean;
   extra_roles?: LogisticsRole[]; assignedRoles?: LogisticsRole[];
 };
 export const profileNameMaxLength = 100;

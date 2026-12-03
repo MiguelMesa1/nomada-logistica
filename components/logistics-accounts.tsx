@@ -23,7 +23,8 @@ function RoleFields({ profile }: { profile?: LogisticsProfile }) {
   </>;
 }
 
-export function LogisticsAccounts({ users, demo, passwordError }: { users: LogisticsProfile[]; demo: boolean; passwordError: boolean }) {
+export function LogisticsAccounts({ users, actorId, demo, passwordError }: { users: LogisticsProfile[]; actorId: string; demo: boolean; passwordError: boolean }) {
+  const editableUsers = users.filter((user) => !user.self_managed || user.id === actorId);
   return <>
     <Card id="crear-usuario" className="log-account-card">
       <CardHeader>
@@ -61,7 +62,7 @@ export function LogisticsAccounts({ users, demo, passwordError }: { users: Logis
             <span className="muted">{[user.role, ...(user.extra_roles ?? [])].map((role) => roles[role]).join(" · ")}</span>
             <span className={user.active ? "log-badge log-badge-success" : "log-badge log-badge-muted"}>{user.active ? "Activo" : "Suspendido"}</span>
           </div>
-          {!demo ? <details className="log-filter-panel log-account-edit">
+          {!demo && (!user.self_managed || user.id === actorId) ? <details className="log-filter-panel log-account-edit">
             <summary>Editar acceso de {user.name}<ChevronDown className="log-chevron" size={16} aria-hidden="true" /></summary>
             <form action={saveLogisticsUser} className="admin-form" key={JSON.stringify([user.name, user.role, user.extra_roles, user.active])}>
               <input type="hidden" name="id" value={user.id} />
@@ -82,7 +83,7 @@ export function LogisticsAccounts({ users, demo, passwordError }: { users: Logis
             <Button type="submit">Actualizar usuario</Button>
           </form>
         </details>}
-        {users.length ? <PasswordForm users={users} expanded={passwordError} /> : null}
+        {editableUsers.length ? <PasswordForm users={editableUsers} expanded={passwordError} /> : null}
       </CardContent>
     </Card>
   </>;

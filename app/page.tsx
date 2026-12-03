@@ -310,7 +310,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     {module === "administracion" ? <>
       <LogybotModelSettings actor={profile} open={query.get("modelos") === "1"} />
       <LogybotHistory actor={profile} users={users} query={query} />
-      <AdminView users={users} data={data} audit={audit} demo={demo} passwordError={passwordError} />
+      <AdminView users={users} actorId={profile.id} data={data} audit={audit} demo={demo} passwordError={passwordError} />
     </> : null}
     {module === "perfil" ? <ProfileSettings profile={profile} passwordError={passwordError} choosingPhoto={query.get("editarFoto") === "1"} /> : null}
   </>;

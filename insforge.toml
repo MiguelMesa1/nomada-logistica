@@ -1,0 +1,7 @@
+[auth]
+disable_signup = true
+
+[auth.password]
+min_length = 8
+require_uppercase = true
+require_special_char = true

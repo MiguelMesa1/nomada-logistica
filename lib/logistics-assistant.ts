@@ -97,7 +97,7 @@ export const logisticsProcedures = {
   insumos: "En Insumos registra el movimiento, la cantidad y el motivo.",
   cambios: "Al guardar un cambio con motivo Error de bodega se crea automáticamente un error de empaque.",
   seguimiento: "Busca el número de guía para abrir su expediente y la línea de tiempo de Effi.",
-  destinos: "Busca el municipio. Bogotá es el origen inicial y el origen de Coordinadora. Las tarjetas muestran la efectividad por transportadora para todo el historial disponible.",
+  destinos: "Busca el municipio. Bogotá es el origen inicial y el origen de Coordinadora. Las tarjetas muestran las guías entregadas sobre las enviadas por transportadora en los últimos tres meses sincronizados de Effi, desde todos los orígenes.",
   novedades: "Novedades Effi muestra las que están pendientes de solución. Para gestionar tus casos internos usa PQRS.",
   devoluciones: "Devoluciones muestra el porcentaje oficial del bloque logística de Effi. Selecciona el mes, que se informa con el número de guías Effi y devoluciones.",
   guias: "Tablero de guías separa las guías creadas, despachadas y pendientes. La relación de despacho identifica los documentos empacados que salen de bodega. El tablero usa la relación para salidas nacionales y la fecha de envío para Bogotá y Soacha.",

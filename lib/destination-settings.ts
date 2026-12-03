@@ -10,6 +10,7 @@ const defaults: readonly string[] = defaultDestinationCarriers;
 
 export async function enabledDestinationCarriers() {
   const available = destinationCarriers();
+  if (!available.length) return available;
   if (demo) return available.filter((carrier) => demoCarriers().has(carrier));
   const { rows } = await database().query<{ id: string; enabled: boolean }>(
     "select id, payload->'enabled' as enabled from logistica.sources where id=any($1::text[])",

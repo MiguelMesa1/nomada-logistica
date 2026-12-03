@@ -33,7 +33,7 @@ const paymentLabels = [
 export function DestinationCoverageView({ coverage, settings, settingsOpen, today, syncAt }: {
   coverage: DestinationCoverage; settings?: string[]; settingsOpen?: boolean; today: string; syncAt?: string;
 }) {
-  const { sources, carriers, filters, catalogEntries, searched, total, page, pages, rows, carrierResults } = coverage;
+  const { catalogAvailable, sources, carriers, filters, catalogEntries, searched, total, page, pages, rows, carrierResults } = coverage;
   const pageLink = (selection: DestinationCoverage["filters"], pageNumber = 1, results = true) =>
     coverageUrl(selection, pageNumber, results);
   const rowsByCarrier = new Map<string, typeof rows>();
@@ -53,9 +53,9 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
       <CardHeader>
         <div className="coverage-title">
           <span className="coverage-emblem"><MapPin size={23} aria-hidden="true" /></span>
-          <div><CardTitle>Consultar destinos</CardTitle><CardDescription>Compara la cobertura de recaudo por municipio.</CardDescription></div>
+          <div><CardTitle>Consultar destinos</CardTitle><CardDescription>Consulta la cobertura y la efectividad de entrega por municipio.</CardDescription></div>
         </div>
-        <span className="coverage-carrier-count"><Truck size={16} aria-hidden="true" />{carriers.length} transportadoras</span>
+        {catalogAvailable ? <span className="coverage-carrier-count"><Truck size={16} aria-hidden="true" />{carriers.length} transportadoras</span> : null}
       </CardHeader>
       <CardContent>
         <nav className="coverage-scopes" aria-label="Origen de la consulta">
@@ -100,15 +100,16 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
               <CarrierLogo carrier={carrier} />{carrier}
             </Link>;
           })}
-        </nav> : !carriers.length ? <p className="coverage-source-note muted">No hay transportadoras habilitadas.</p> : null}
+        </nav> : catalogAvailable && !carriers.length ? <p className="coverage-source-note muted">No hay transportadoras habilitadas.</p> : null}
+        {!catalogAvailable ? <p className="coverage-source-note muted" role="status">El catálogo de cobertura aún no está disponible. Puedes buscar un municipio para consultar las entregas de Effi.</p> : null}
         {filters.fuente ? <p className="coverage-source-note muted">Pestaña: {filters.fuente} · <Link className="text-link" href={pageLink({ ...filters, fuente: "" }, 1)}>Consultar todas las pestañas</Link></p> : null}
       </CardContent>
     </Card>
     {searched ? <Card id="resultados-destinos" className="coverage-results" tabIndex={-1}>
       <CardHeader>
-        <div><CardTitle>Resultados de cobertura</CardTitle>
+        <div><CardTitle>{catalogAvailable ? "Resultados de cobertura" : "Resultados de entrega"}</CardTitle>
           <CardDescription>{[filters.buscar, filters.general ? "Matrices sin ciudad de origen" : filters.origen && "Desde " + filters.origen, filters.fuente || filters.transportadora].filter(Boolean).join(" · ") || "Todos los orígenes"}</CardDescription></div>
-        <span className="tag">{number(total)} {total === 1 ? "registro" : "registros"}</span>
+        {catalogAvailable ? <span className="tag">{number(total)} {total === 1 ? "registro" : "registros"}</span> : null}
       </CardHeader>
       {destinationKey(filters.buscar) ? <CardContent>
         <Suspense key={filters.buscar} fallback={<p className="muted" role="status">Consultando efectividad de entrega en Effi…</p>}>
@@ -159,7 +160,7 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
           </section>;
         })}
       </CardContent> : null}
-      {!total ? <div className="log-empty"><Search size={22} aria-hidden="true" /><p>No hay registros con esa combinación.</p>
+      {catalogAvailable && !total ? <div className="log-empty"><Search size={22} aria-hidden="true" /><p>No hay registros con esa combinación.</p>
         {filters.origen ? <Link className="text-link" href={pageLink({ ...filters, origen: "" })}>Consultar todos los orígenes</Link> : null}
       </div> : null}
       {pages > 1 ? <CardContent className="log-links coverage-pagination">
@@ -168,7 +169,7 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
         {page < pages ? <Link className="button button-outline" href={pageLink(filters, page + 1)}>Siguiente<ArrowRight size={15} aria-hidden="true" /></Link> : null}
       </CardContent> : null}
     </Card> : null}
-    {settings ? <details className="log-filter-panel carrier-settings" open={settingsOpen || undefined}>
+    {settings?.length ? <details className="log-filter-panel carrier-settings" open={settingsOpen || undefined}>
       <summary><SlidersHorizontal size={16} aria-hidden="true" />Configurar transportadoras<ChevronDown size={15} aria-hidden="true" className="log-chevron" /></summary>
       <ul>{settings.map((carrier) => {
         const enabled = carriers.includes(carrier);

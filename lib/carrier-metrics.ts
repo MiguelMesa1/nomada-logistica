@@ -1,4 +1,4 @@
-import { validDate } from "./format.ts";
+import { bogotaDate, validDate } from "./format.ts";
 import type { Guide } from "./logistics.ts";
 
 export const monitoredStates = ["2", "3", "8", "9"];
@@ -6,6 +6,18 @@ export const defaultIdleDays = 3;
 export const maxIdleDays = 30;
 export const carrierName = (guide: Pick<Guide, "carrier">) => guide.carrier.trim() || "Sin transportadora";
 const elapsedDays = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86400000;
+
+export function destinationDeliveryWindow(today: string, syncedAt?: string) {
+  const end = new Date(today + "T00:00:00Z");
+  const start = new Date(end);
+  start.setUTCDate(1);
+  start.setUTCMonth(start.getUTCMonth() - 3);
+  const lastDay = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)).getUTCDate();
+  start.setUTCDate(Math.min(end.getUTCDate(), lastDay));
+  const cutoff = syncedAt ? new Date(syncedAt) : undefined;
+  const cutoffDate = cutoff && Number.isFinite(cutoff.getTime()) ? bogotaDate(cutoff) : today;
+  return { from: start.toISOString().slice(0, 10), to: cutoffDate < today ? cutoffDate : today };
+}
 
 export function idleAlert(guide: Guide, lastEvent: string, historyFrom: string, today: string, threshold: number) {
   if (!guide.active || guide.state === "9" || !monitoredStates.includes(guide.state)) return null;

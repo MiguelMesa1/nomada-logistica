@@ -45,6 +45,7 @@ export function destinationCatalogPath() {
 function openCatalog() {
   if (catalog) return catalog;
   const file = destinationCatalogPath();
+  if (!existsSync(file)) return null;
   if (!file.endsWith(".sql")) return catalog = new DatabaseSync(file, { readOnly: true });
 
   const demoCatalog = new DatabaseSync(":memory:");
@@ -54,7 +55,10 @@ function openCatalog() {
 }
 
 function destinationSources() {
-  return sourceCatalog ??= (openCatalog().prepare("select id, name, carrier, entries from sources order by id").all() as CoverageSource[])
+  if (sourceCatalog) return sourceCatalog;
+  const catalog = openCatalog();
+  if (!catalog) return [];
+  return sourceCatalog = (catalog.prepare("select id, name, carrier, entries from sources order by id").all() as CoverageSource[])
     .filter(({ carrier, name }) => !isExcludedCarrier(carrier) && (carrier !== "Coordinadora" || name === "COORDINADORA CON RECAUDO"));
 }
 
@@ -79,6 +83,13 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
   const payment = query.get("recaudo") ?? "";
   const selectedPayment = ["si", "no", "pendiente"].includes(payment) ? payment : "";
   const filters = { buscar: search, origen: origin, general, transportadora: carrier, fuente: tab, recaudo: selectedPayment };
+  const destination = destinationKey(search);
+  const originKey = destinationKey(origin);
+  const searched = Boolean(destination || (query.has("origen") && originKey) || carrier || tab || selectedPayment || excluded);
+  const summary: PaymentSummary[] = [1, -1, 0].map((value) => ({ payment: value, entries: 0, carriers: [] }));
+  if (!catalog) return { catalogAvailable: false, sources, carriers, filters, catalogEntries: 0, searched,
+    total: 0, page: 1, pages: 1, summary, carrierResults: [], rows: [] };
+
   const catalogEntries = sources.reduce((total, source) => total + source.entries, 0);
   const sourceIds = excluded ? [] : sources
     .filter((source) => (!carrier || source.carrier === carrier) && (!tab || source.name === tab))
@@ -86,8 +97,6 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
   const conditions = [sourceIds.length ? `r.source in (${sourceIds.map(() => "?").join(",")})` : "0"];
   const params: SQLInputValue[] = [...sourceIds];
 
-  const destination = destinationKey(search);
-  const originKey = destinationKey(origin);
   if (destination) {
     // Prefer the named municipality, including department qualifiers from the workbook.
     const namedPlace = catalog.prepare("select 1 from places where search=? limit 1").get(destination);
@@ -133,9 +142,7 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     conditions.push("(" + matchingOrigins.join(" or ") + ")");
   }
   const paymentValue = selectedPayment === "si" ? 1 : selectedPayment === "no" ? -1 : 0;
-  const searched = Boolean(destination || (query.has("origen") && originKey) || carrier || tab || selectedPayment || excluded);
   const where = "where " + conditions.join(" and ");
-  const summary: PaymentSummary[] = [1, -1, 0].map((value) => ({ payment: value, entries: 0, carriers: [] }));
   const groups = searched ? catalog.prepare(`select r.source, r.payment, count(*) as entries from routes r ${where} group by r.source, r.payment`)
     .all(...params) as { source: number; payment: number; entries: number }[] : [];
   const sourceById = new Map(sources.map((source) => [source.id, source]));
@@ -179,7 +186,7 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     join attributes a on a.id=r.attributes
     order by ${order}`
   ).all(...rowParams, coveragePageSize, (page - 1) * coveragePageSize) as (Omit<CoverageRow, "fields"> & { fields: string })[];
-  return { sources, carriers, filters, catalogEntries, searched, total, page, pages, summary, carrierResults,
+  return { catalogAvailable: true, sources, carriers, filters, catalogEntries, searched, total, page, pages, summary, carrierResults,
     rows: entries.map((row): CoverageRow => ({ ...row, ...(row.carrier === "Coordinadora" ? { origin: defaultCoverageOrigin, originDepartment: "" } : {}),
       fields: JSON.parse(row.fields) as Record<string, string> })) };
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { carrierComparison, idleAlert } from "../lib/carrier-metrics.ts";
+import { carrierComparison, destinationDeliveryWindow, idleAlert } from "../lib/carrier-metrics.ts";
 import { canAccess, guideWithRecentStatus, type Guide } from "../lib/logistics.ts";
 
 const guide: Guide = { id: "1:1:1", number: "100", created: "2026-09-10T10:00:00-05:00", shipped: "2026-10-31",
@@ -35,4 +35,19 @@ test("El expediente usa un estado global reconocido del historial si la guía si
   assert.equal(guideWithRecentStatus(generated, "Escaneo interno"), generated);
   assert.equal(guideWithRecentStatus(guide, "4"), guide);
   assert.equal(guideWithRecentStatus({ ...generated, active: false }, "4").state, "1");
+});
+
+test("La efectividad por destino cuenta solo las guías de los últimos tres meses hasta el corte local de Effi", () => {
+  const { from, to } = destinationDeliveryWindow("2026-12-03", "2026-12-03T03:00:00Z");
+  assert.deepEqual({ from, to }, { from: "2026-09-03", to: "2026-12-02" });
+  assert.deepEqual(destinationDeliveryWindow("2024-05-31"), { from: "2024-02-29", to: "2024-05-31" });
+  const rows = carrierComparison([
+    { ...guide, shipped: "2026-09-02", state: "4" },
+    { ...guide, shipped: "2026-09-03", state: "4", final: "2026-09-04" },
+    { ...guide, shipped: "2026-12-02" },
+    { ...guide, shipped: "2026-12-03", state: "4" },
+  ], "Bogotá", from, to, to);
+  assert.equal(rows[0].sent, 2);
+  assert.equal(rows[0].delivered, 1);
+  assert.equal(rows[0].rate, 50);
 });

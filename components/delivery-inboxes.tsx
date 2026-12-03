@@ -7,7 +7,7 @@ import { generatedDeliveryGuides, relatedDispatchGuides, originalGuideEvents, ef
 import { canAccess, guideStatus, type LogisticsProfile, type Guide } from "@/lib/logistics";
 import { logisticsData, shiftItems } from "@/lib/logistics-store";
 import { calendarDays, carrierReceived, pickupBusinessDays } from "@/lib/delivery-alerts";
-import { addDays, validDate } from "@/lib/sales";
+import { addDays, validDate } from "@/lib/format";
 import { demo } from "@/lib/store";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { IdleAlertsView } from "./carrier-operations";

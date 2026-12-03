@@ -1,4 +1,4 @@
-import { addDays, validDate } from "./sales.ts";
+import { addDays, validDate } from "./format.ts";
 
 export type TrackingEvent = { at: string; state: string; carrierStatus: string };
 export const calendarDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);

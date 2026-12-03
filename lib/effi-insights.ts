@@ -3,7 +3,7 @@ import { guideStatus, isLocalDispatch, type Guide } from "./logistics";
 import { localDispatchTotals } from "./effi-local-dispatch";
 import { normalizeGuide } from "./logistics-sync";
 import { monitoredStates } from "./carrier-metrics";
-import { addDays, bogotaDate } from "./sales";
+import { addDays, bogotaDate } from "./format";
 import { effiRecipient, formatEffiGuideDetail, selectEffiGuide } from "./effi-guide-detail";
 
 import { effiHeaders as headers, fetchReturnIndicator, metric, textValue as string } from "./effi-return-indicator";

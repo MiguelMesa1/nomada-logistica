@@ -1,4 +1,3 @@
-import Link from "next/link";
 import Image from "next/image";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
@@ -26,7 +25,7 @@ import { logisticsProfile } from "@/lib/logistics-auth";
 import { passwordMessages } from "@/lib/logistics-passwords";
 import { canAccess, guideStatusCode, guideWithStatusDates, labels, returnReasonType, sections, workflow, type Guide, type LogisticsProfile, type Module } from "@/lib/logistics";
 import { logisticsAudit, logisticsData, logisticsGuideDashboard, logisticsGuidePage, logisticsRecords, logisticsSources, logisticsUsers, logisticsWarehousePlan } from "@/lib/logistics-store";
-import { bogotaDate } from "@/lib/sales";
+import { bogotaDate } from "@/lib/format";
 import { demo } from "@/lib/store";
 
 const descriptions: Record<Module, string> = {
@@ -201,7 +200,6 @@ async function loadLogisticsPage({ searchParams }: PageProps) {
       <h1>{module === "inicio" ? "Centro de operaciones" : labels[module]}</h1>
       <p className="muted">{descriptions[module]}</p>
     </div>{module === "inicio" ? <Image className="board-mascot" src="/nomada-tablero.webp" alt="" width={240} height={221} unoptimized loading="eager" /> : null}
-      {demo && admin && module === "administracion" ? <Link href="/ventas" className="button button-outline">Panel de ventas por Post ID</Link> : null}
       {assistantInHeader && showAssistant ? <LogisticsAssistant key={profile.id} floating inHeader enabled={assistantEnabled} /> : null}
     </div>
     {Object.hasOwn(messages, notice) ? <p className="message" role="status">{messages[notice]}</p> : null}

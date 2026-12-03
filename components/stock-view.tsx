@@ -5,7 +5,7 @@ import { StockDialog, StockMovementFields } from "@/components/stock-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import type { StockItem, WorkRecord } from "@/lib/logistics";
-import { number } from "@/lib/sales";
+import { number } from "@/lib/format";
 
 const stockPath = "/?modulo=insumos";
 const stamp = new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" });

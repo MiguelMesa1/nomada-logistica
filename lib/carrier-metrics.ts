@@ -1,4 +1,4 @@
-import { validDate } from "./sales.ts";
+import { validDate } from "./format.ts";
 import type { Guide } from "./logistics.ts";
 
 export const monitoredStates = ["2", "3", "8", "9"];

@@ -12,7 +12,7 @@ import { answerReport } from "@/lib/logybot-report-data";
 import { matchesLocalDestination } from "@/lib/effi-local-dispatch";
 import { logisticsData, saveLogybotExchange } from "@/lib/logistics-store";
 import { getLogybotModel, listLogybotModels, logybotModelSettingsUrl, storeLogybotModel } from "@/lib/logybot-models";
-import { bogotaDate } from "@/lib/sales";
+import { bogotaDate } from "@/lib/format";
 import { demo } from "@/lib/store";
 
 type Reply = { question?: string; answer?: string; error?: string };

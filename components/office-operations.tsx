@@ -11,7 +11,7 @@ import { effiOfficeGuide, effiOfficePickups, waitingOfficeGuides } from "@/lib/e
 import { logisticsData, logisticsFinishedCases, logisticsGuideById, logisticsGuidePage, logisticsOfficeCases, logisticsRecords } from "@/lib/logistics-store";
 import { calendarDays } from "@/lib/delivery-alerts";
 import { officeEntryDate } from "@/lib/office-age";
-import { bogotaDate, number } from "@/lib/sales";
+import { bogotaDate, number } from "@/lib/format";
 import { demo } from "@/lib/store";
 import { isOpenManagement, matchesCaseSearch, officeStage, type Guide, type LogisticsProfile } from "@/lib/logistics";
 import { workRecordFields } from "@/lib/work-record-fields";

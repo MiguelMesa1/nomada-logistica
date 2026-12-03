@@ -4,7 +4,7 @@ import { updateWorkRecord } from "@/app/logistics-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isReturnReason, unclassifiedReturn, workflow, type Guide, type WorkRecord } from "@/lib/logistics";
-import { bogotaDate } from "@/lib/sales";
+import { bogotaDate } from "@/lib/format";
 
 const changeField = (detail: string, label: string) =>
   detail.split(/\r?\n/).find((line) => line.startsWith(label + ": "))?.slice(label.length + 2).trim() ?? "";

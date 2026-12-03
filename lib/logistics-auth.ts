@@ -17,6 +17,6 @@ export const logisticsProfile = cache(async (): Promise<LogisticsProfile | null>
   }
   const identity = await portalIdentity();
   if (!identity) return null;
-  const profile = await portalProfile<LogisticsProfile>(identity.id, identity.token, "logistica");
+  const profile = await portalProfile<LogisticsProfile>(identity.id, identity.token);
   return profile ? withActiveLogisticsRole(profile, jar.get(logisticsRoleCookie)?.value) : null;
 });

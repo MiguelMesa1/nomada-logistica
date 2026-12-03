@@ -18,7 +18,7 @@ import { PendingSubmit } from "./pending-submit";
 import { shiftNoticeUrl } from "@/lib/shift";
 import { ShiftNoticeButton, ShiftNoticeTabs } from "./shift-notices";
 import { destinationKey } from "@/lib/destination-coverage";
-import { bogotaDate, number } from "@/lib/sales";
+import { bogotaDate, number } from "@/lib/format";
 import { database, demo } from "@/lib/store";
 
 const percent = new Intl.NumberFormat("es-CO", { maximumFractionDigits: 2 });

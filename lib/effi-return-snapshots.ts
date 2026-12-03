@@ -1,6 +1,6 @@
 import type { Pool } from "pg";
 import { fetchReturnIndicator } from "./effi-return-indicator.ts";
-import { addDays, validDate } from "./sales.ts";
+import { addDays, validDate } from "./format.ts";
 
 type ReturnSnapshot = { at: Date; payload: Awaited<ReturnType<typeof fetchReturnIndicator>> };
 const snapshotId = (month: string) => "effi-returns:" + month;

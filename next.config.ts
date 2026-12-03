@@ -6,7 +6,7 @@ const config: NextConfig = {
   outputFileTracingIncludes: { "/": ["./data/destinos.sqlite", "./data/destinos-demo.sql", "./data/plano-bodega.json"] },
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
-    const privateRoutes = ["/", "/ventas", "/login", "/api/:path*"];
+    const privateRoutes = ["/", "/login", "/api/:path*"];
     return [
       {
         source: "/:path*",

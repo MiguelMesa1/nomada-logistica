@@ -1,7 +1,7 @@
 import { carrierComparison } from "@/lib/carrier-metrics";
 import { destinationKey } from "@/lib/destination-coverage";
 import { syncedDeliveryGuides } from "@/lib/logistics-store";
-import { bogotaDate, number } from "@/lib/sales";
+import { bogotaDate, number } from "@/lib/format";
 import { demo } from "@/lib/store";
 import { CarrierLogo } from "./carrier-logo";
 

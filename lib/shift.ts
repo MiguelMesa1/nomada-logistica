@@ -1,4 +1,4 @@
-import { validDate } from "./sales.ts";
+import { validDate } from "./format.ts";
 
 export type ShiftType = "pqrs" | "oficina" | "tareas" | "cambios";
 export type ShiftNoticeType = "novedades" | "oficina";

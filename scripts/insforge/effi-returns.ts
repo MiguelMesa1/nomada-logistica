@@ -3,7 +3,7 @@ import type { Client as PgClient } from "pg";
 // @ts-expect-error Deno resolves the npm import in the deployed edge function.
 import pg from "npm:pg@8.16.3";
 import { effiPeriod, refreshReturnSnapshot } from "../../lib/effi-return-snapshots.ts";
-import { bogotaDate } from "../../lib/sales.ts";
+import { bogotaDate } from "../../lib/format.ts";
 
 declare const Deno: { env: { get(name: string): string | undefined } };
 

@@ -4,7 +4,7 @@ import { canAccess, isTaskArea, taskAreas, workflow, type LogisticsProfile } fro
 import { shiftItems } from "@/lib/logistics-store";
 import { isTransientDatabaseError } from "@/lib/database";
 import { isNoveltyCase } from "@/lib/novelty-management";
-import { addDays, bogotaDate } from "@/lib/sales";
+import { addDays, bogotaDate } from "@/lib/format";
 import { contactLabel, shiftPriority, type ShiftItem } from "@/lib/shift";
 import { EffiOperations } from "./effi-insights";
 import { ContactField, ManagementSubmission } from "./management-history";

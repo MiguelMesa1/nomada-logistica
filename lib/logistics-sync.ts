@@ -1,8 +1,8 @@
 import { guideKey, type Guide, type MasterKey } from "./logistics";
 import { effiRecipient } from "./effi-guide-detail";
-import { addDays, bogotaDate } from "./sales";
+import { addDays, bogotaDate } from "./format";
 import { database } from "./store";
-import { readGoogleRanges } from "./sync";
+import { readGoogleRanges } from "./google-sheets";
 
 export const sourceIds = ["effi", "master"] as const;
 export type SourceId = typeof sourceIds[number];

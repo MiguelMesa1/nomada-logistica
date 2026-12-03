@@ -1,6 +1,15 @@
 # Nómada Logística
 
-Portal web para administrar inventario de insumos, guías, PQRS, devoluciones y retiros en oficina. Incluye cobertura contraentrega por transportadora, un tablero de tareas y un panel de ventas por Post ID.
+Portal web instalable para gestionar la operación logística de Nómada, desde la preparación de pedidos en bodega hasta el seguimiento de guías, las novedades y las devoluciones.
+
+## Módulos
+
+- **Bodega.** Tablero de guías y despachos, tareas diarias, registro de errores de empaque, mapa de bodega e inventario de insumos con ingresos, egresos y motivos.
+- **Seguimiento.** Búsqueda de guías, expediente con historial de estados de Effi y relación de despacho cuando está disponible.
+- **Gestión de casos.** PQRS, novedades de Effi, retiros en oficina y cambios de producto, con observaciones y evidencias en los flujos que las admiten.
+- **Devoluciones y alertas.** Clasificación de motivos, indicadores por transportadora y consulta de la tasa de devoluciones por fechas.
+- **Destinos contraentrega.** Búsqueda de cobertura y configuración de transportadoras habilitadas.
+- **Operación diaria.** Pendientes del turno, Logybot, administración de usuarios y sincronización de Effi y Master Key según el rol.
 
 ## Ejecutar en local
 
@@ -29,27 +38,17 @@ Copia `.env.example` a `.env.local` para desarrollo o configura las variables en
 
 | Integración | Configuración |
 | --- | --- |
-| InsForge | Conexión privada a PostgreSQL sobre TLS, migraciones en orden y alta pública desactivada. Crea el primer usuario en Auth y asocia su UUID a un perfil autorizado en `logistica.users` o `nomada.profiles`. |
+| InsForge | Conexión privada a PostgreSQL sobre TLS, migraciones en orden y alta pública desactivada. Crea el primer usuario en Auth y asocia su UUID a un perfil logístico autorizado en `logistica.users`. |
 | Evidencias | Bucket privado `nomada-evidencias` y claves disponibles solo en el servidor. El portal protege la descarga por sesión y permisos. |
 | Effi | Credencial de consulta e ID de empresa. La sincronización procesa guías, estados y los contactos necesarios para el seguimiento. |
-| Google Sheets | Cuenta de servicio con acceso de lectura a las hojas de ventas y Master Key. Configura las pestañas, los rangos y el período en las variables de entorno. |
+| Google Sheets | Cuenta de servicio con acceso de lectura a Master Key. Configura los rangos de tasa de despacho, avance, meta y fecha de corte, junto con el período. |
 | Logybot | Las consultas de texto libre solo se envían al proveedor si habilitas `LOGYBOT_ALLOW_EXTERNAL_TEXT` y configuras la clave del servidor. |
 
-Para programar cargas, envía `POST /api/sync` para ventas y `POST /api/logistica/sync?fuente=effi` o `?fuente=master` para logística. Envía la credencial `SYNC_SECRET` en la cabecera de autorización Bearer.
+El encabezado permite sincronizar Effi y Master Key según los permisos del usuario. Para automatizar las cargas, usa `POST /api/logistica/sync?fuente=effi` o `POST /api/logistica/sync?fuente=master` con la credencial `SYNC_SECRET` en la cabecera de autorización Bearer.
 
 Para usar Destinos contraentrega con datos operativos, prepara el catálogo fuera del repositorio desde un Excel autorizado. Instala `lxml` en el entorno de Python y ejecuta `python scripts/import-destinations.py "ruta-al-archivo.xlsx"`. Pon el resultado `data/destinos.sqlite` a disposición del servidor como parte del despliegue privado.
 
 El mapa incluye una distribución de ejemplo. Para usar un plano operativo, entrega `data/plano-bodega.json` al servidor de forma privada. La estructura de cada zona está definida en `lib/warehouse-plan.ts`.
-
-## Formato de las hojas de ventas
-
-| Pestaña | Campos |
-| --- | --- |
-| `VENTAS` | `pedido_id`, `fecha_venta`, `post_id`, `ciudad`, `valor_total`, `estado`. Opcionales `departamento` y `actualizado_en`. |
-| `CATALOGO_POST_IDS` | `post_id` y `nombre_creativo`. Opcionales `campana`, `producto` y `activo`. |
-| `ALIAS_CIUDADES` | Opcional. `alias`, `ciudad_canonica` y `departamento`. |
-
-Guarda los Post ID como texto para preservar los ceros iniciales. Usa fechas comerciales de Colombia y montos en COP.
 
 ## Datos privados
 

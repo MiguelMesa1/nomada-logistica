@@ -20,7 +20,7 @@ import { guideStatusFilter, guideStatusOptions, type GuideModule, type GuidePage
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { canAccess, canManagePackingErrors, changeReasons, guideDispatchDate, guideState, guideStatus, internalDispatchedStatus, isLocalDispatch, isNamedTaskAssignee, isOpenManagement, isTaskOverdue, labels, matchesCaseSearch, returnReasons, returnReasonType, taskAssignees, unclassifiedReturn, workflow, workPriorities, type Guide, type LogisticsData, type LogisticsProfile, type Module, type WorkRecord } from "@/lib/logistics";
-import { number } from "@/lib/sales";
+import { number } from "@/lib/format";
 import { workRecordFields } from "@/lib/work-record-fields";
 import type { WarehouseZone } from "@/lib/warehouse-plan";
 

@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { StockItem } from "@/lib/logistics";
-import { number } from "@/lib/sales";
+import { number } from "@/lib/format";
 import { otherStockReason, stockMovementReasons, stockReasonDetailLimit } from "@/lib/stock-movement-reasons";
 
 export function StockDialog({ title, closeHref, children }: { title: string; closeHref: string; children: ReactNode }) {

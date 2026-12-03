@@ -25,7 +25,7 @@ import { changeRecord, claimManagement, changeUser, createStockItem, logisticsGu
 import { saveShiftNotice } from "@/lib/logistics-store";
 import { isNoveltyCase, linkedNoveltyCases, manualNoveltyMarker, noveltySourceLabel, reportedNovelties } from "@/lib/novelty-management";
 import { sourceIds, syncLogistics, type SourceId } from "@/lib/logistics-sync";
-import { addDays, bogotaDate, validDate } from "@/lib/sales";
+import { addDays, bogotaDate, validDate } from "@/lib/format";
 import { database, demo, isForeignKeyViolation } from "@/lib/store";
 import { resolveStockReason } from "@/lib/stock-movement-reasons";
 import { warehouseProductsLimit, warehouseZoneNameLimit } from "@/lib/warehouse-plan";

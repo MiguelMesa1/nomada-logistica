@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, CircleHelp, FileSprea
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { defaultCoverageOrigin, destinationKey, isDestinationPaymentSheet, type DestinationCoverage } from "@/lib/destination-coverage";
-import { number } from "@/lib/sales";
+import { number } from "@/lib/format";
 
 function coverageUrl(filters: DestinationCoverage["filters"], page: number, results: boolean) {
   const query = new URLSearchParams({ modulo: "destinos" });

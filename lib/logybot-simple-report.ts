@@ -1,5 +1,5 @@
 import { logisticsQuestionMonth } from "./logistics-assistant.ts";
-import { addDays } from "./sales.ts";
+import { addDays } from "./format.ts";
 import { readReportPlan, type ReportType } from "./logybot-reports.ts";
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[¿?¡!.,]/g," ").replace(/\s+/g," ").trim();

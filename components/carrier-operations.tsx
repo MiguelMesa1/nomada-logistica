@@ -5,7 +5,7 @@ import { idleLimits, monitoredGuides } from "@/lib/carrier-settings";
 import { lastCarrierMovement } from "@/lib/effi-insights";
 import { canAccess, guideStatus, type LogisticsProfile } from "@/lib/logistics";
 import { shiftItems } from "@/lib/logistics-store";
-import { addDays } from "@/lib/sales";
+import { addDays } from "@/lib/format";
 import { demo } from "@/lib/store";
 import { contactLabel } from "@/lib/shift";
 import { PendingSubmit } from "./pending-submit";

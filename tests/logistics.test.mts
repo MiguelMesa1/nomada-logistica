@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { logisticsRoleSelection, taskCompletedAt, withActiveLogisticsRole } from "../lib/logistics.ts";
+import { logisticsRoleSelection, taskCompletedAt, taskCompletionStaysOnBoard, withActiveLogisticsRole } from "../lib/logistics.ts";
 import { canAccess, canManageAssignedCase, canManagePackingErrors, guideCounts, guideKey, isOpenManagement, isTaskOverdue, matchesCaseSearch, packingErrorFromChange, warehouseErrorReason, workRecordFromRow, type Guide, type WorkRecord } from "../lib/logistics.ts";
 
 test("Las notas posteriores no cambian el día en que se completó una tarea", () => {
@@ -11,6 +11,16 @@ test("Las notas posteriores no cambian el día en que se completó una tarea", (
   const laterNote = { at: task.updated, state: "Completada" };
   assert.equal(taskCompletedAt(task, [reopened, laterNote, previousCompletion, completion]), completion.at);
   assert.equal(taskCompletedAt(task, []), task.updated);
+});
+
+test("Una tarea terminada permanece en el tablero hasta el vencimiento inclusive", () => {
+  const today = "2026-12-04";
+  assert.equal(taskCompletionStaysOnBoard("2026-12-06", "2026-12-03", today), true);
+  assert.equal(taskCompletionStaysOnBoard(today, "2026-12-03", today), true);
+  assert.equal(taskCompletionStaysOnBoard("2026-12-03", "2026-12-03", today), false);
+  assert.equal(taskCompletionStaysOnBoard("2026-12-03", today, today), true);
+  assert.equal(taskCompletionStaysOnBoard("", today, today), true);
+  assert.equal(taskCompletionStaysOnBoard("", "2026-12-03", today), false);
 });
 
 test("Solo la persona asignada y Administración pueden editar casos asignados de PQRS y Oficina", () => {

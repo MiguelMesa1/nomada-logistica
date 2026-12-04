@@ -118,6 +118,10 @@ export function taskCompletedAt(task: Pick<WorkRecord, "updated">, events: Pick<
   return completedAt;
 }
 
+export function taskCompletionStaysOnBoard(due: string, completedOn: string, today: string) {
+  return completedOn === today || /^\d{4}-\d{2}-\d{2}$/.test(due) && due >= today;
+}
+
 export function guidePhoneSearch(search: string) {
   if (!/^[+()\d .-]+$/.test(search)) return "";
   const digits = search.replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");

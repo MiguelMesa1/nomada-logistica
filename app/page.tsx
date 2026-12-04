@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { LogisticsShell, ModuleEmblem } from "@/components/logistics-shell";
 import { ConnectionNotice } from "@/components/connection-notice";
 import { DestinationCoverageView } from "@/components/destination-coverage";
-import { DispatchRefresh } from "@/components/dispatch-refresh";
 import { EffiOperations, EffiReturns, ReturnReasonsPanel, TrackingTimeline } from "@/components/effi-insights";
 import { GuideAlerts } from "@/components/delivery-inboxes";
 import { ShiftInbox } from "@/components/shift-inbox";
@@ -234,8 +233,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
   if (module === "insumos") types = ["movimiento"];
   if (module === "mapa" || module === "destinos") types = [module];
   const homeGuides = module === "inicio" && canAccess(profile.role, "guias");
-  const showLiveDispatches = !demo && (module === "guias" || homeGuides);
-  const dispatchRequest = showLiveDispatches
+  const dispatchRequest = !demo && (module === "guias" || homeGuides)
     ? effiDailyDispatches(date).catch(() => null) : Promise.resolve(null);
   const listRequest = guideView === "guias" ? dispatchRequest.then((dispatches) => logisticsGuidePage(guideView, date, query, dispatches?.guides))
     : guideView ? logisticsGuidePage(guideView, date, query) : Promise.resolve(null);
@@ -279,7 +277,6 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
       ...(isOpenManagement("pqrs", novelty.state) ? {} : { vistaNovedad: "finalizadas" }) }) + "#detalle-novedad");
   }
   return <>
-    {showLiveDispatches ? <DispatchRefresh /> : null}
     {module === "inicio" ? <LogisticsHome today={date} data={data} profile={profile} dashboard={dashboard} dispatches={!demo && homeGuides ? dispatchRequest : undefined} /> : null}
     {module === "alertas" ? <Suspense fallback={<TrackingLoading>Consultando guías en Effi…</TrackingLoading>}>
       <GuideAlerts today={date} profile={profile} query={query} />

@@ -11,9 +11,10 @@ export function SourceSyncButton({ id, name, className, status, children }: {
   const [state, action, pending] = useActionState(syncSourceFromHeader.bind(null, id), "idle");
   const messages: Record<HeaderSyncState, string> = {
     idle: "",
-    ok: id === "effi" ? "Guías actualizadas." : "Indicadores de Master Key actualizados.",
+    ok: id === "effi" ? "Corte de guías actualizado." : "Indicadores de Master Key actualizados.",
     busy: "Ya se está sincronizando " + name + ".",
-    failed: "No se pudo consultar " + name + ". Sigue disponible el último corte.",
+    failed: id === "effi" ? "No se pudo actualizar el corte de guías. Sigue disponible el último corte."
+      : "No se pudo consultar " + name + ". Sigue disponible el último corte.",
     unavailable: "La sincronización requiere una sesión de administrador.",
   };
   return <form action={action} className="header-source-sync">

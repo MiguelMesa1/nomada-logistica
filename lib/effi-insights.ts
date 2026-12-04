@@ -135,6 +135,20 @@ async function dispatchesForPeriod(from: string, to: string, requireRelation = f
   const byRelation = new Map(relations.map((row) => [rowKey(row.sucursal, row.id), row]));
   const relationOf = (row: Row) => rowKey(row.sucursal_relacion_despacho, row.id_relacion_despacho);
   const referenceOf = (row: Row) => rowKey(row.t_trans_ref, row.sucursal_ref, row.id_ref);
+  const documentTypes = new Set(["1", "4"]);
+  const details = [...byRelation].flatMap(([key, relation]) => {
+    if (!Array.isArray(relation.lista_detalles)) throw new Error("Relación Effi sin detalle");
+    return (relation.lista_detalles as Row[]).filter((detail) =>
+      string(detail.empresa_ref) === company && /^\d+$/.test(string(detail.id_ref)))
+      .map((detail) => ({ key, relation, detail }));
+  });
+  const documentRelations = new Map<string, string | null>();
+  for (const { key, detail } of details) {
+    if (!documentTypes.has(string(detail.t_trans_ref)) || !/^\d+$/.test(string(detail.sucursal_ref))) continue;
+    const reference = referenceOf(detail);
+    const previous = documentRelations.get(reference);
+    documentRelations.set(reference, previous === undefined || previous === key ? key : null);
+  }
   const found = new Map<string, Guide>();
   const matched = new Set<string>();
 
@@ -151,27 +165,24 @@ async function dispatchesForPeriod(from: string, to: string, requireRelation = f
   }
 
   for (const row of sent.filter((row) => ownGuide(row, company))) {
-    const key = relationOf(row);
+    const linked = relationOf(row);
+    const key = linked === ":" ? documentRelations.get(referenceOf(row)) ?? "" : linked;
     const relation = byRelation.get(key);
     if (relation) matched.add(key + ":" + referenceOf(row));
     add(row, relation);
   }
 
-  const missing = [...byRelation].flatMap(([key, relation]) => {
-    if (!Array.isArray(relation.lista_detalles)) throw new Error("Relación Effi sin detalle");
-    return (relation.lista_detalles as Row[]).filter((detail) =>
-      string(detail.empresa_ref) === company && /^\d+$/.test(string(detail.id_ref)) &&
-      !matched.has(key + ":" + referenceOf(detail))).map((detail) => ({ key, relation, detail }));
-  });
+  const missing = details.filter(({ key, detail }) => !matched.has(key + ":" + referenceOf(detail)));
   for (let start = 0; start < missing.length; start += 4) {
     await Promise.all(missing.slice(start, start + 4).map(async ({ key, relation, detail }) => {
-      const document = ["1", "4"].includes(string(detail.t_trans_ref));
+      const document = documentTypes.has(string(detail.t_trans_ref));
       const filters: Record<string, string> = document
         ? { id_ref: string(detail.id_ref) } : { id: string(detail.id_ref), sucursal: string(detail.sucursal_ref) };
-      const options = await listEffi("guia_transporte", { ...created, ...filters });
+      const options = await listEffi("guia_transporte", { ...created, empresa: company, ...filters });
       for (const row of options) {
         if (!ownGuide(row, company)) continue;
-        if (relationOf(row) === key || (document && relationOf(row) === ":" && referenceOf(row) === referenceOf(detail))) {
+        if (relationOf(row) === key || (document && relationOf(row) === ":" && referenceOf(row) === referenceOf(detail) &&
+          documentRelations.get(referenceOf(detail)) === key)) {
           add(row, relation);
         }
       }
@@ -206,7 +217,7 @@ export const originalGuideEvents = unstable_cache(async (key: string, from: stri
 }, ["eventos-alertas-guia-v1"], { revalidate: 300 });
 
 export const effiDailyDispatches = unstable_cache((date: string) => dispatchesForPeriod(date, date),
-  ["effi-despachos-diarios-v3"], { revalidate: 120, tags: [effiDispatchCacheTag] });
+  ["effi-despachos-diarios-v4"], { revalidate: 120, tags: [effiDispatchCacheTag] });
 
 export const assistantDispatchRows = unstable_cache(async (from: string, to: string) =>
   (await dispatchesForPeriod(from, to)).guides.map((g) => ({ ciudad: g.city, transportadora: g.carrier })),

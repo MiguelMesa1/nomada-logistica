@@ -669,9 +669,9 @@ export async function resyncLogistics(form: FormData) {
   const source = field(form, "source") as SourceId;
   if (demo || !sourceIds.includes(source)) redirect(route("administracion", "invalido"));
   const result = await syncLogistics(source, actor.id);
-  if (result === "ok" && source === "effi") {
-    updateTag(effiTrackingCacheTag);
+  if (source === "effi") {
     updateTag(effiDispatchCacheTag);
+    if (result === "ok") updateTag(effiTrackingCacheTag);
   }
   redirect(route("administracion", result === "ok" ? "guardado" : result));
 }
@@ -682,10 +682,10 @@ export async function syncSourceFromHeader(source: SourceId, _previous: HeaderSy
   const actor = await logisticsProfile();
   if (!actor || demo || !canAccess(actor.role, "administracion") || !sourceIds.includes(source)) return "unavailable";
   const result = await syncLogistics(source, actor.id).catch(() => "failed" as const);
-  if (result === "ok" && source === "effi") {
-    updateTag(effiTrackingCacheTag);
+  if (source === "effi") {
     updateTag(effiDispatchCacheTag);
+    if (result === "ok") updateTag(effiTrackingCacheTag);
   }
-  if (result !== "busy") refresh();
+  if (source === "effi" || result !== "busy") refresh();
   return result;
 }

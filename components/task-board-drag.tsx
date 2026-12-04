@@ -22,7 +22,9 @@ function dropTarget(card: HTMLElement, x: number, y: number) {
     (target.dataset.taskDrop !== card.dataset.taskState || Boolean(target.dataset.taskOwner && target.dataset.taskOwner !== card.dataset.taskAssignee)) ? target : null;
 }
 
-export function TaskBoardDrag({ children }: { children: ReactNode }) {
+type Destination = { state: string; label: string; tone: string };
+
+export function TaskBoardDrag({ children, destinations }: { children: ReactNode; destinations: readonly Destination[] }) {
   const drag = useRef<Drag | null>(null);
   const hovered = useRef<HTMLElement | null>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -76,7 +78,8 @@ export function TaskBoardDrag({ children }: { children: ReactNode }) {
     startSave(async () => {
       try {
         const saved = await moveTaskFromBoard(id, stage, reassigned);
-        setMessage(saved ? "Tarea actualizada · " + stage + (reassigned ? " · " + reassigned : "") +
+        setMessage(saved && stage === "Completada" ? "Tarea movida a Completadas." :
+          saved ? "Tarea actualizada · " + stage + (reassigned ? " · " + reassigned : "") +
           (remainsOverdue ? " · Sigue en Atrasadas por su vencimiento." : "") : "No se pudo mover la tarea.");
       } catch {
         setMessage("No se pudo mover la tarea. Intenta nuevamente.");
@@ -167,7 +170,7 @@ export function TaskBoardDrag({ children }: { children: ReactNode }) {
         pick(card === picked.current ? null : card);
         if (event.detail === 0 && picked.current) {
           const board = event.currentTarget;
-          requestAnimationFrame(() => board.querySelector<HTMLElement>("[data-task-choose]")?.focus());
+          requestAnimationFrame(() => board.querySelector<HTMLElement>(".task-move-destinations [data-task-choose]")?.focus());
         }
         return;
       }
@@ -179,6 +182,17 @@ export function TaskBoardDrag({ children }: { children: ReactNode }) {
     <span className="sr-only" role="status">{hasPicked ? "Elige la etapa de destino para la tarea seleccionada." : ""}</span>
     <p className="task-move-feedback muted" role="status">{message}</p>
     {children}
+    <div className="task-move-dock" role="group" aria-label="Cambiar estado de la tarea">
+      <div className="task-move-dock-heading"><strong>Mover tarea</strong>{hasPicked ? <button type="button" onClick={() => {
+        const handle = picked.current?.querySelector<HTMLElement>("[data-task-handle]");
+        pick(null);
+        handle?.focus();
+      }}>Cancelar</button> : null}</div>
+      <div className="task-move-destinations">
+        {destinations.map(({ state, label, tone }) => <button key={state} type="button" className={`task-stage-${tone}`}
+          data-task-drop={state} data-task-choose>{state === "Completada" ? "Completar" : label}</button>)}
+      </div>
+    </div>
     <div ref={preview} className="task-entry task-drag-preview" hidden inert aria-hidden="true" />
   </div>;
 }

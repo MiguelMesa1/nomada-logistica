@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import {
-  ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, Circle, CircleAlert, ClipboardList, Clock3, Inbox, MapPin, Pencil, Play, Plus, UserRound,
+  ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, Circle, CircleAlert, ClipboardList, Clock3, GripVertical, Inbox, MapPin, Pencil, Play, Plus, UserRound,
   RotateCcw, ScanLine, Search, SlidersHorizontal, Trash2, Truck, XCircle,
 } from "lucide-react";
 import { createWorkRecord, deleteTask, editTask, registerReturnReason, resyncLogistics, takePqrsCase, updateWorkRecord } from "@/app/logistics-actions";
@@ -15,12 +15,12 @@ import { caseOwner, CaseStatus } from "@/components/case-queues";
 import { PendingSubmit } from "@/components/pending-submit";
 import { WarehouseMap } from "@/components/warehouse-map";
 import { destinationKey } from "@/lib/destination-coverage";
-import { boardGuideDeparture, canManageAssignedCase, guideStatusDuration, isTaskArea, taskAreas } from "@/lib/logistics";
+import { boardGuideDeparture, canManageAssignedCase, guideStatusDuration, isTaskArea, taskAreas, taskCompletedAt } from "@/lib/logistics";
 import { guideStatusFilter, guideStatusOptions, type GuideModule, type GuidePage } from "@/lib/guide-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { canAccess, canManagePackingErrors, changeReasons, guideDispatchDate, guideState, guideStatus, internalDispatchedStatus, isLocalDispatch, isNamedTaskAssignee, isOpenManagement, isTaskOverdue, labels, matchesCaseSearch, returnReasons, returnReasonType, taskAssignees, unclassifiedReturn, workflow, workPriorities, type Guide, type LogisticsData, type LogisticsProfile, type Module, type WorkRecord } from "@/lib/logistics";
-import { number } from "@/lib/format";
+import { bogotaDate, number } from "@/lib/format";
 import { workRecordFields } from "@/lib/work-record-fields";
 import type { WarehouseZone } from "@/lib/warehouse-plan";
 import { isNoveltyCase } from "@/lib/novelty-case";
@@ -371,7 +371,7 @@ const taskStages = [
   { state: "Pendiente", label: "Pendiente", Icon: Circle, tone: "pending" },
   { state: "En proceso", label: "En proceso", Icon: Play, tone: "progress" },
   { state: "Bloqueada", label: "Bloqueada", Icon: CircleAlert, tone: "blocked" },
-  { state: "Completada", label: "Completada", Icon: CheckCircle2, tone: "complete" },
+  { state: "Completada", label: "Completadas", Icon: CheckCircle2, tone: "complete" },
   { state: "Cancelada", label: "Cancelada", Icon: XCircle, tone: "cancelled" },
 ] as const;
 
@@ -442,25 +442,30 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
   const onlyOverdue = query.get("filtroTareas") === "atrasadas" && !focused;
   const cancelled = records.filter(({ state }) => state === "Cancelada");
   const completedTasks = records.filter(({ state }) => state === "Completada");
-  const archiveStage = cancelled.some(({ id }) => id === focused) ? "Cancelada" : completedTasks.some(({ id }) => id === focused) ? "Completada"
-    : query.get("filtroTareas") === "canceladas" ? "Cancelada" : query.get("filtroTareas") === "completadas" ? "Completada" : "";
+  const completedDates = new Map(completedTasks.map((task) =>
+    [task.id, bogotaDate(new Date(taskCompletedAt(task, eventsByRecord.get(task.id) ?? [])))]));
+  const previousCompleted = completedTasks.filter(({ id }) => completedDates.get(id) !== today);
+  const cancelledView = cancelled.some(({ id }) => id === focused) || query.get("filtroTareas") === "canceladas";
   const backlog = { state: "", label: "Atrasadas", Icon: CircleAlert, tone: "overdue" };
-  const columns = archiveStage ? taskStages.filter(({ state }) => state === archiveStage) : [...taskStages.slice(0, 3), backlog];
-  const tasks = records.filter(({ state, id }) => archiveStage ? state === archiveStage : onlyOverdue ? overdue.has(id) : state !== "Cancelada" && state !== "Completada");
+  const openBoardStages = taskStages.filter(({ state }) => state !== "Cancelada");
+  const columns = cancelledView ? taskStages.filter(({ state }) => state === "Cancelada") : [...openBoardStages, backlog];
+  const tasks = records.filter(({ state, id }) => cancelledView ? state === "Cancelada" :
+    state === "Completada" ? completedDates.get(id) === today : onlyOverdue ? overdue.has(id) : state !== "Cancelada");
   const columnFor = (record: WorkRecord) => overdue.has(record.id) ? "overdue" : taskStages.find(({ state }) => state === record.state)?.tone ?? "pending";
   const unassigned = "Sin responsable";
   const ownerFor = (record: WorkRecord) => record.assigned || unassigned;
   const ownerName = (owner: string) => isNamedTaskAssignee(owner) || owner === unassigned ? owner : names.get(owner)
     ?? (owner === profile.id || owner === "demo-bodega" ? "Cuenta de Bodega" : "Responsable anterior");
-  const owners = [...new Set([...(archiveStage ? [] : taskAssignees), ...tasks.map(ownerFor)])];
+  const owners = [...new Set([...(cancelledView ? [] : taskAssignees), ...tasks.map(ownerFor),
+    ...(cancelledView ? [] : previousCompleted.map(ownerFor))])];
   const todaysTasks = records.filter(({ due, state }) => due === today && state !== "Cancelada");
   const completed = todaysTasks.filter(({ state }) => state === "Completada").length;
   const active = taskStages.find(({ state }) => state === query.get("etapa")) ?? taskStages[0];
   return <Card className="task-board task-person-board" id="tablero-tareas">
     <CardHeader className="task-board-header"><div className="task-board-title">
       <span className="task-board-emblem"><ClipboardList size={23} aria-hidden="true" /></span>
-      <div><CardTitle>{archiveStage === "Completada" ? "Tareas completadas" : archiveStage ? "Tareas canceladas" : "Tareas del día"}</CardTitle>
-        <CardDescription>{archiveStage ? "Consulta el detalle y el historial de cada tarea." : "Arrastra el título para mover la tarea. Suéltala en Completadas para archivarla."}</CardDescription></div>
+      <div><CardTitle>{cancelledView ? "Tareas canceladas" : "Tareas del día"}</CardTitle>
+        <CardDescription>{cancelledView ? "Consulta el detalle de las tareas canceladas." : "Arrastra o toca el control de una tarea para moverla. Completadas muestra las de hoy."}</CardDescription></div>
     </div>
       <div className="task-day-progress"><span>Hoy</span><progress value={completed} max={todaysTasks.length || 1}
         aria-label="Tareas completadas de hoy" /><strong>{completed} de {todaysTasks.length} completadas</strong></div>
@@ -469,16 +474,13 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
       </Link>
     </CardHeader>
     <CardContent>
-      <TaskBoardDrag>
+      <TaskBoardDrag destinations={openBoardStages.map(({ state, label, tone }) => ({ state, label, tone }))}>
       <nav className="log-segments task-filters" aria-label="Vistas de tareas">
-        <Link prefetch={false} href={moduleLink("tareas") + "#tablero-tareas"} aria-current={!onlyOverdue && !archiveStage ? "page" : undefined}>Tablero <span>{records.length - cancelled.length - completedTasks.length}</span></Link>
+        <Link prefetch={false} href={moduleLink("tareas") + "#tablero-tareas"} aria-current={!onlyOverdue && !cancelledView ? "page" : undefined}>Tablero <span>{records.length - cancelled.length - completedTasks.length}</span></Link>
         <Link prefetch={false} className="task-overdue-filter" href={moduleLink("tareas", { filtroTareas: "atrasadas" }) + "#tablero-tareas"}
           aria-current={onlyOverdue ? "page" : undefined}><CircleAlert size={16} aria-hidden="true" />Atrasadas <span>{overdue.size}</span></Link>
-        <Link prefetch={false} className="task-finish-drop" href={moduleLink("tareas", { filtroTareas: "completadas" }) + "#tablero-tareas"}
-          data-task-drop={!archiveStage ? "Completada" : undefined} data-task-choose={!archiveStage || undefined}
-          aria-current={archiveStage === "Completada" ? "page" : undefined}><CheckCircle2 size={16} aria-hidden="true" />Completadas <span>{completedTasks.length}</span></Link>
         {cancelled.length ? <Link prefetch={false} href={moduleLink("tareas", { filtroTareas: "canceladas" }) + "#tablero-tareas"}
-          aria-current={archiveStage === "Cancelada" ? "page" : undefined}>Canceladas <span>{cancelled.length}</span></Link> : null}
+          aria-current={cancelledView ? "page" : undefined}>Canceladas <span>{cancelled.length}</span></Link> : null}
       </nav>
       {owners.length ? <div className="task-person-scroll" role="region" aria-label="Tablero por responsable" tabIndex={0}>
         <div className="task-person-grid" data-compact={columns.length === 1 || undefined}>
@@ -486,70 +488,97 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
         {columns.map(({ label, Icon, tone }) => <div className={`task-person-header task-stage-${tone}`} key={tone}>
           <Icon size={15} aria-hidden="true" /><span>{label}</span><strong>{tasks.filter((record) => columnFor(record) === tone).length}</strong>
         </div>)}
-        {owners.map((owner) => {
+        {owners.map((owner, ownerIndex) => {
           const own = tasks.filter((record) => ownerFor(record) === owner);
           const load = records.filter((record) => ownerFor(record) === owner && !["Completada", "Cancelada"].includes(record.state)).length;
           const name = ownerName(owner);
+          const history = cancelledView ? [] : previousCompleted.filter((task) => ownerFor(task) === owner)
+            .sort((a, b) => completedDates.get(b.id)!.localeCompare(completedDates.get(a.id)!) || b.updated.localeCompare(a.updated));
+          const historyId = "historial-completadas-" + ownerIndex;
+          const historyOwnerSelected = query.get("historialTareas") === owner;
+          const historicalFocus = history.findIndex(({ id }) => id === focused);
+          const pageSize = 8;
+          const pages = Math.max(1, Math.ceil(history.length / pageSize));
+          const requestedPage = historyOwnerSelected ? Math.floor(Number(query.get("paginaHistorial")) || 1) : 1;
+          const page = historicalFocus >= 0 ? Math.floor(historicalFocus / pageSize) + 1 : Math.max(1, Math.min(requestedPage, pages));
+          const historyLink = (n: number) => moduleLink("tareas", { historialTareas: owner, paginaHistorial: String(n) }) + "#" + historyId;
           return <section className="task-person-lane" key={owner} aria-label={name}>
             <header className="task-person-owner"><strong>{name}</strong><small>Carga activa <b>{load} {load === 1 ? "tarea" : "tareas"}</b></small></header>
             {columns.map((column) => {
-              const cellTasks = own.filter((record) => columnFor(record) === column.tone).sort((a, b) => archiveStage
+              const cellTasks = own.filter((record) => columnFor(record) === column.tone).sort((a, b) => cancelledView || column.state === "Completada"
                 ? b.updated.localeCompare(a.updated) : (a.due || "9999").localeCompare(b.due || "9999"));
               const targetOwner = isNamedTaskAssignee(owner) ? owner : undefined;
+              const completionSlot = column.state === "Completada";
+              const renderTask = (record: WorkRecord) => {
+                const assignee = isNamedTaskAssignee(record.assigned) ? record.assigned : names.get(record.assigned)
+                  ?? (profile.id === record.assigned ? profile.name : record.assigned ? "Responsable anterior" : "");
+                const events = eventsByRecord.get(record.id) ?? [];
+                const completedOn = completedDates.get(record.id);
+                return <article className="task-entry" data-task-card data-task-state={record.state} data-task-assignee={record.assigned}
+                  data-priority={record.priority} data-overdue={overdue.has(record.id) || undefined} id={"tarea-" + record.id} tabIndex={-1} key={record.id}>
+                  <div className="task-card-heading">
+                    <h4><button type="button" data-task-handle className="task-drag-handle" aria-pressed="false" aria-label={"Mover tarea: " + record.title}>
+                      <GripVertical size={16} aria-hidden="true" /><span>{record.title}</span>
+                    </button></h4>
+                    {record.priority ? <span className="task-priority" data-priority={record.priority}>{record.priority}</span> : null}</div>
+                  {assignee || completedOn || record.due || isTaskArea(record.review) ? <div className="task-card-meta muted">
+                    {overdue.has(record.id) ? <span className="log-badge log-badge-danger"><CircleAlert size={14} aria-hidden="true" />En atraso</span> : null}
+                    {overdue.has(record.id) ? <span>{record.state}</span> : null}
+                    {isTaskArea(record.review) ? <span className="task-area-label">{record.review}</span> : null}
+                    {completedOn ? <span><CheckCircle2 size={14} aria-hidden="true" /><time dateTime={completedOn}>Terminada {calendarDate(completedOn)}</time></span> :
+                      record.due ? <span><CalendarDays size={14} aria-hidden="true" /><time dateTime={record.due}>Vence {calendarDate(record.due)}</time></span> : null}
+                  </div> : null}
+                  <details className="task-card-detail" data-task-no-drag open={focused === record.id && (query.get("aviso") === "tarea-nota" || query.has("editar") || query.has("eliminar")) || undefined}>
+                    <summary>Detalle e historial <ChevronDown size={14} aria-hidden="true" /></summary>
+                    <div className="record-body">
+                      <p className="record-detail">{record.detail || "Sin detalle"}</p>
+                      {record.attachment ? <a className="text-link" href={"/api/logistica/evidencia?id=" + record.id}>Descargar evidencia</a> : null}
+                      {events.length ? <ol className="record-events">{events.map((event) => <li key={event.id}>{stamp(event.at)} · {event.author} · {event.detail}</li>)}</ol> : null}
+                      <form className="task-note-form" action={updateWorkRecord}>
+                        <input type="hidden" name="type" value="tareas" /><input type="hidden" name="id" value={record.id} />
+                        <label>Nota de gestión<input name="note" maxLength={1200} required /></label>
+                        <ManagementSubmission />
+                        <PendingSubmit label="Guardar nota" variant="outline" />
+                      </form>
+                    </div>
+                  <form action={updateWorkRecord} className="task-stage-form">
+                    <input type="hidden" name="type" value="tareas" /><input type="hidden" name="id" value={record.id} />
+                    <select name="state" aria-label={"Estado de " + record.title} defaultValue={record.state}>
+                      {taskStages.map(({ state, label }) => <option value={state} key={state}>{label}</option>)}
+                    </select>
+                    <PendingSubmit label="Mover" variant="outline" />
+                  </form>
+                  <TaskManagement record={record} users={users} admin={profile.role === "administrador"}
+                    editing={query.get("editar") === record.id} confirming={query.get("eliminar") === record.id} />
+                  </details>
+                </article>;
+              };
               return <section key={column.tone} className={`task-person-cell task-stage-${column.tone}`} aria-label={name + " · " + column.label}
-                data-task-drop={column.state || undefined} data-task-owner={targetOwner}>
+                data-task-drop={column.state || undefined} data-task-owner={targetOwner}
+                data-task-empty={!cellTasks.length || undefined} data-completion-slot={completionSlot || undefined}>
                 <div className="task-mobile-stage"><column.Icon size={15} aria-hidden="true" /><strong>{column.label}</strong><span>{cellTasks.length}</span></div>
                 {column.state && targetOwner ? <button type="button" className="task-person-drop" data-task-choose
                   aria-label={`Mover a ${name} · ${column.label}`}>Mover aquí</button> : null}
-                {cellTasks.map((record) => {
-              const assignee = isNamedTaskAssignee(record.assigned) ? record.assigned : names.get(record.assigned)
-                ?? (profile.id === record.assigned ? profile.name : record.assigned ? "Responsable anterior" : "");
-              const events = eventsByRecord.get(record.id) ?? [];
-              return <article className="task-entry" data-task-card data-task-state={record.state} data-task-assignee={record.assigned}
-                data-priority={record.priority} data-overdue={overdue.has(record.id) || undefined} id={"tarea-" + record.id} tabIndex={-1} key={record.id}>
-                <div className="task-card-heading">
-                  <h4><button type="button" data-task-handle className="task-drag-handle" aria-pressed="false" title="Arrastra la tarjeta o selecciónala para moverla con el teclado">
-                    <span>{record.title}</span>
-                  </button></h4>
-                  {record.priority ? <span className="task-priority" data-priority={record.priority}>{record.priority}</span> : null}</div>
-                {assignee || record.due || isTaskArea(record.review) ? <div className="task-card-meta muted">
-                  {overdue.has(record.id) ? <span className="log-badge log-badge-danger"><CircleAlert size={14} aria-hidden="true" />En atraso</span> : null}
-                  {overdue.has(record.id) ? <span>{record.state}</span> : null}
-                  {isTaskArea(record.review) ? <span className="task-area-label">{record.review}</span> : null}
-                  {record.due ? <span><CalendarDays size={14} aria-hidden="true" /><time dateTime={record.due}>Vence {calendarDate(record.due)}</time></span> : null}
-                </div> : null}
-                <details className="task-card-detail" data-task-no-drag open={focused === record.id && (query.get("aviso") === "tarea-nota" || query.has("editar") || query.has("eliminar")) || undefined}>
-                  <summary>Detalle e historial <ChevronDown size={14} aria-hidden="true" /></summary>
-                  <div className="record-body">
-                    <p className="record-detail">{record.detail || "Sin detalle"}</p>
-                    {record.attachment ? <a className="text-link" href={"/api/logistica/evidencia?id=" + record.id}>Descargar evidencia</a> : null}
-                    {events.length ? <ol className="record-events">{events.map((event) => <li key={event.id}>{stamp(event.at)} · {event.author} · {event.detail}</li>)}</ol> : null}
-                    <form className="task-note-form" action={updateWorkRecord}>
-                      <input type="hidden" name="type" value="tareas" /><input type="hidden" name="id" value={record.id} />
-                      <label>Nota de gestión<input name="note" maxLength={1200} required /></label>
-                      <ManagementSubmission />
-                      <PendingSubmit label="Guardar nota" variant="outline" />
-                    </form>
+                {cellTasks.map(renderTask)}
+                {!cellTasks.length ? <p className="task-person-empty">{completionSlot ? "Suelta aquí para completar" : "Sin tareas"}</p> : null}
+                {completionSlot && history.length ? <details className="task-completion-history" id={historyId}
+                  open={historyOwnerSelected || historicalFocus >= 0 || query.get("filtroTareas") === "completadas" || undefined}>
+                  <summary><span>Historial <small>{history.length}</small></span><ChevronDown size={14} aria-hidden="true" /></summary>
+                  <div className="task-completion-history-body">
+                    {history.slice((page - 1) * pageSize, page * pageSize).map(renderTask)}
+                    {pages > 1 ? <nav aria-label={"Páginas del historial de " + name}>
+                      {page > 1 ? <Link href={historyLink(page - 1)} prefetch={false}>Anterior</Link> : null}
+                      <span>{page} de {pages}</span>
+                      {page < pages ? <Link href={historyLink(page + 1)} prefetch={false}>Siguiente</Link> : null}
+                    </nav> : null}
                   </div>
-                <form action={updateWorkRecord} className="task-stage-form">
-                  <input type="hidden" name="type" value="tareas" /><input type="hidden" name="id" value={record.id} />
-                  <select name="state" aria-label={"Estado de " + record.title} defaultValue={record.state}>
-                    {taskStages.map(({ state, label }) => <option value={state} key={state}>{label}</option>)}
-                  </select>
-                  <PendingSubmit label="Mover" variant="outline" />
-                </form>
-                <TaskManagement record={record} users={users} admin={profile.role === "administrador"}
-                  editing={query.get("editar") === record.id} confirming={query.get("eliminar") === record.id} />
-                </details>
-              </article>;
-                })}
-                {!cellTasks.length ? <p className="task-person-empty">Sin tareas</p> : null}
+                </details> : null}
               </section>;
             })}
           </section>;
         })}
         </div>
-      </div> : <p className="empty">Todavía no hay tareas {archiveStage === "Completada" ? "completadas" : "canceladas"}.</p>}
+      </div> : <p className="empty">Todavía no hay tareas canceladas.</p>}
       </TaskBoardDrag>
     </CardContent>
   </Card>;

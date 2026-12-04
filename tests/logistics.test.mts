@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { logisticsRoleSelection, withActiveLogisticsRole } from "../lib/logistics.ts";
+import { logisticsRoleSelection, taskCompletedAt, withActiveLogisticsRole } from "../lib/logistics.ts";
 import { canAccess, canManageAssignedCase, canManagePackingErrors, guideCounts, guideKey, isOpenManagement, isTaskOverdue, matchesCaseSearch, packingErrorFromChange, warehouseErrorReason, workRecordFromRow, type Guide, type WorkRecord } from "../lib/logistics.ts";
+
+test("Las notas posteriores no cambian el día en que se completó una tarea", () => {
+  const task = { updated: "2026-12-04T16:00:00.000Z" };
+  const completion = { at: "2026-12-03T19:00:00.000Z", state: "Completada" };
+  const previousCompletion = { at: "2026-12-01T18:00:00.000Z", state: "Completada" };
+  const reopened = { at: "2026-12-02T18:00:00.000Z", state: "En proceso" };
+  const laterNote = { at: task.updated, state: "Completada" };
+  assert.equal(taskCompletedAt(task, [reopened, laterNote, previousCompletion, completion]), completion.at);
+  assert.equal(taskCompletedAt(task, []), task.updated);
+});
 
 test("Solo la persona asignada y Administración pueden editar casos asignados de PQRS y Oficina", () => {
   const advisor = { id: "asesor", role: "pqrs" } as const;

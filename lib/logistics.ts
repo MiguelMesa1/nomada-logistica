@@ -109,6 +109,15 @@ export function isTaskOverdue(task: Pick<WorkRecord, "due" | "state">, today: st
     task.state !== "Completada" && task.state !== "Cancelada";
 }
 
+export function taskCompletedAt(task: Pick<WorkRecord, "updated">, events: Pick<WorkRecord, "at" | "state">[]) {
+  let completedAt = task.updated;
+  for (const event of [...events].sort((a, b) => b.at.localeCompare(a.at))) {
+    if (event.state && event.state !== "Completada") break;
+    if (event.state === "Completada") completedAt = event.at;
+  }
+  return completedAt;
+}
+
 export function guidePhoneSearch(search: string) {
   if (!/^[+()\d .-]+$/.test(search)) return "";
   const digits = search.replace(/\D/g, "").replace(/^57(?=\d{10}$)/, "");

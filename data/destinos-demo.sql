@@ -14,14 +14,16 @@ insert into sources(id, name, carrier) values
 insert into places values
   (0, '', '', ''), (1, 'BOGOTA', 'Bogotá D.C.', 'bogota'), (2, 'Acacías', 'Meta', 'acacias'),
   (3, 'CAJICA', 'Cundinamarca', 'cajica'), (4, 'Cali', 'Valle del Cauca', 'cali'),
-  (5, 'Calarcá', 'Quindío', 'calarca');
+  (5, 'Calarcá', 'Quindío', 'calarca'), (6, 'Albania Guajira', 'GUAJ', 'albania guajira'),
+  (7, 'Albania Caquetá', 'Caquetá', 'albania caqueta'), (8, 'Maicao', 'GUAJ', 'maicao');
 insert into attributes values
   (1, '{"Nota":"Cobertura ficticia"}'), (2, '{"ANS - TIEMPOS DE ENTREGA":"Ejemplo ficticio"}'),
-  (3, '{"Regional en la matriz":"BOGOTÁ","Nota":"Cobertura ficticia"}');
+  (3, '{"Regional en la matriz":"BOGOTÁ","Nota":"Cobertura ficticia"}'),
+  (4, '{"TRAYECTO":"NACIONAL","CONTRAENTREGA":"NO"}'), (5, '{"TRAYECTO":"DIFICIL ACCESO","CONTRAENTREGA":"SI"}');
 insert into routes values
   (1,1,0,2,1,1,1,null), (2,2,1,3,1,2,2,null), (3,2,1,4,1,1,3,null),
   (4,3,0,4,1,3,4,null), (5,3,0,4,0,1,5,null), (6,6,0,4,1,1,6,null),
-  (7,2,1,5,-1,1,7,null);
+  (7,2,1,5,-1,1,7,null), (8,2,1,6,-1,4,8,null), (9,2,1,7,1,5,9,null), (10,2,1,8,1,5,10,null);
 
 with recursive sample(n) as (select 1 union all select n+1 from sample where n<60)
 insert into places select 100+n, 'Destino de prueba ' || n, '', 'destino de prueba ' || n from sample;

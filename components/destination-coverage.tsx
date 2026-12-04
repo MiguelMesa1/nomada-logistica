@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { DestinationEffectiveness } from "@/components/destination-effectiveness";
+import { DestinationSearchInput } from "@/components/destination-search-input";
 import { CarrierLogo } from "@/components/carrier-logo";
 import { toggleDestinationCarrier } from "@/app/logistics-actions";
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, CircleHelp, FileSpreadsheet, MapPin, Search, SlidersHorizontal, Truck, XCircle } from "lucide-react";
@@ -72,9 +73,7 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
               <label>Ciudad de origen<span className="coverage-search-field"><MapPin size={18} aria-hidden="true" />
                 <input name="origen" type="search" maxLength={120} placeholder="Todos los orígenes" defaultValue={filters.origen} />
               </span></label>}
-            <label>Municipio de destino<span className="coverage-search-field"><Search size={19} aria-hidden="true" />
-              <input name="buscar" type="search" enterKeyHint="search" maxLength={120} placeholder="Ej. Cajicá, Medellín, Acacías" defaultValue={filters.buscar} />
-            </span></label>
+            <DestinationSearchInput initialValue={filters.buscar} initialDepartment={filters.departamento} />
             <Button type="submit">Consultar cobertura<ArrowRight size={17} aria-hidden="true" /></Button>
           </div>
           <details className="log-filter-panel coverage-advanced" open={advanced || undefined}>
@@ -108,7 +107,8 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
     {searched ? <Card id="resultados-destinos" className="coverage-results" tabIndex={-1}>
       <CardHeader>
         <div><CardTitle>{catalogAvailable ? "Resultados de cobertura" : "Resultados de entrega"}</CardTitle>
-          <CardDescription>{[filters.buscar, filters.general ? "Matrices sin ciudad de origen" : filters.origen && "Desde " + filters.origen, filters.fuente || filters.transportadora].filter(Boolean).join(" · ") || "Todos los orígenes"}</CardDescription></div>
+          <CardDescription>{[filters.buscar, filters.departamento && destinationKey(filters.departamento) !== destinationKey(filters.buscar) ? filters.departamento : "",
+            filters.general ? "Matrices sin ciudad de origen" : filters.origen && "Desde " + filters.origen, filters.fuente || filters.transportadora].filter(Boolean).join(" · ") || "Todos los orígenes"}</CardDescription></div>
         {catalogAvailable ? <span className="tag">{number(total)} {total === 1 ? "registro" : "registros"}</span> : null}
       </CardHeader>
       {suggestions.length ? <CardContent>
@@ -144,15 +144,21 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
                 </Link>;
               })}
             </div>
-            {carrierRows.length ? <details className="log-filter-panel coverage-carrier-details" key={JSON.stringify(filters)}>
+            {carrierRows.length ? <details className="log-filter-panel coverage-carrier-details" open={carrier === "Inter Rapidísimo" && Boolean(filters.buscar) || undefined} key={JSON.stringify(filters)}>
               <summary>Ver fichas en esta página <span className="tag">{carrierRows.length}</span><ChevronDown size={16} aria-hidden="true" className="log-chevron" /></summary>
               <div className="coverage-records">{carrierRows.map((row) => {
           const { Icon, tone, label } = paymentLabels.find(({ payment }) => payment === row.payment) ?? paymentLabels[2];
+          const trip = row.carrier === "Inter Rapidísimo" ? row.fields.TRAYECTO : "";
+          const difficult = destinationKey(trip ?? "").includes("dificil acceso");
           return <details className="record coverage-record" key={row.id}>
             <summary>
               <span className="coverage-place"><strong>{row.destination || "Destino no indicado"}</strong>{row.department ? <small>{row.department}</small> : null}</span>
               <span className="coverage-route-origin">{row.origin ? "Origen " + row.origin : isDestinationPaymentSheet(row.source) ? "Ficha por destino · sin origen específico" : row.fields["Regional en la matriz"] ? "Regional " + row.fields["Regional en la matriz"] : "Origen no informado"}</span>
-              <span className={`log-badge log-badge-${tone}`}><Icon size={14} aria-hidden="true" />{label}</span>
+              <span className="coverage-route-badges">
+                <span className={`log-badge log-badge-${tone}`}><Icon size={14} aria-hidden="true" />{label}</span>
+                {trip ? <span className={`log-badge log-badge-${difficult ? "warning" : "muted"}`} title="Trayecto">
+                  {difficult ? "Difícil acceso" : trip}</span> : null}
+              </span>
               <ChevronDown size={16} aria-hidden="true" className="log-chevron" />
             </summary>
             <div className="record-body">
@@ -197,7 +203,7 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
       <p className="coverage-source-note muted">Matrices de cobertura Colombia · 06.11.2024. Confirma la vigencia con la transportadora antes de ofrecer el servicio.</p>
       <ul>
         {sources.map((source) => <li key={source.name}>
-          <Link className="text-link" href={pageLink({ buscar: "", origen: "", general: "", transportadora: source.carrier, fuente: source.name, recaudo: "" })} prefetch={false}>{source.name}</Link>
+          <Link className="text-link" href={pageLink({ buscar: "", origen: "", general: "", transportadora: source.carrier, fuente: source.name, recaudo: "", departamento: "" })} prefetch={false}>{source.name}</Link>
           <small>{number(source.entries)} registros</small>
         </li>)}
       </ul>

@@ -3,7 +3,10 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   devIndicators: false,
   poweredByHeader: false,
-  outputFileTracingIncludes: { "/": ["./data/destinos.sqlite", "./data/destinos-demo.sql", "./data/plano-bodega.json"] },
+  outputFileTracingIncludes: {
+    "/": ["./data/destinos.sqlite", "./data/destinos-demo.sql", "./data/plano-bodega.json"],
+    "/api/logistica/destinos": ["./data/destinos.sqlite", "./data/destinos-demo.sql"],
+  },
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     const privateRoutes = ["/", "/login", "/api/:path*"];

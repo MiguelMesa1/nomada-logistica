@@ -112,13 +112,13 @@ export function TaskBoardDrag({ children }: { children: ReactNode }) {
     if (saving || event.button !== 0 || !event.isPrimary || !(event.target instanceof Element)) return;
     const handle = event.target.closest<HTMLButtonElement>("[data-task-handle]");
     const card = event.target.closest<HTMLElement>("[data-task-card]");
-    if (!card || !handle && event.target.closest("button, a, summary, input, select, textarea, label, [data-task-no-drag]")) return;
+    if (!card || !handle) return;
     suppressClick.current = false;
     const { pointerId, clientX: x, clientY: y } = event;
     const bounds = card.getBoundingClientRect();
     drag.current = { pointerId, startX: x, startY: y, x, y, card, moved: false,
       width: Math.min(bounds.width, window.innerWidth - 12), grabX: x - bounds.left, grabY: y - bounds.top };
-    (handle ?? card).setPointerCapture(pointerId);
+    handle.setPointerCapture(pointerId);
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {

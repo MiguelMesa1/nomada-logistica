@@ -460,7 +460,7 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
     <CardHeader className="task-board-header"><div className="task-board-title">
       <span className="task-board-emblem"><ClipboardList size={23} aria-hidden="true" /></span>
       <div><CardTitle>{archiveStage === "Completada" ? "Tareas completadas" : archiveStage ? "Tareas canceladas" : "Tareas del día"}</CardTitle>
-        <CardDescription>{archiveStage ? "Consulta el detalle y el historial de cada tarea." : "Arrastra una tarjeta para cambiar la etapa o el responsable."}</CardDescription></div>
+        <CardDescription>{archiveStage ? "Consulta el detalle y el historial de cada tarea." : "Arrastra el título para mover la tarea. Suéltala en Completadas para archivarla."}</CardDescription></div>
     </div>
       <div className="task-day-progress"><span>Hoy</span><progress value={completed} max={todaysTasks.length || 1}
         aria-label="Tareas completadas de hoy" /><strong>{completed} de {todaysTasks.length} completadas</strong></div>
@@ -474,12 +474,11 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
         <Link prefetch={false} href={moduleLink("tareas") + "#tablero-tareas"} aria-current={!onlyOverdue && !archiveStage ? "page" : undefined}>Tablero <span>{records.length - cancelled.length - completedTasks.length}</span></Link>
         <Link prefetch={false} className="task-overdue-filter" href={moduleLink("tareas", { filtroTareas: "atrasadas" }) + "#tablero-tareas"}
           aria-current={onlyOverdue ? "page" : undefined}><CircleAlert size={16} aria-hidden="true" />Atrasadas <span>{overdue.size}</span></Link>
-        <Link prefetch={false} href={moduleLink("tareas", { filtroTareas: "completadas" }) + "#tablero-tareas"}
-          aria-current={archiveStage === "Completada" ? "page" : undefined}>Completadas <span>{completedTasks.length}</span></Link>
+        <Link prefetch={false} className="task-finish-drop" href={moduleLink("tareas", { filtroTareas: "completadas" }) + "#tablero-tareas"}
+          data-task-drop={!archiveStage ? "Completada" : undefined} data-task-choose={!archiveStage || undefined}
+          aria-current={archiveStage === "Completada" ? "page" : undefined}><CheckCircle2 size={16} aria-hidden="true" />Completadas <span>{completedTasks.length}</span></Link>
         {cancelled.length ? <Link prefetch={false} href={moduleLink("tareas", { filtroTareas: "canceladas" }) + "#tablero-tareas"}
           aria-current={archiveStage === "Cancelada" ? "page" : undefined}>Canceladas <span>{cancelled.length}</span></Link> : null}
-        {!archiveStage ? <button type="button" className="button button-outline task-finish-drop" data-task-drop="Completada" data-task-choose>
-          <CheckCircle2 size={16} aria-hidden="true" />Completar tarea</button> : null}
       </nav>
       {owners.length ? <div className="task-person-scroll" role="region" aria-label="Tablero por responsable" tabIndex={0}>
         <div className="task-person-grid" data-compact={columns.length === 1 || undefined}>
@@ -499,6 +498,7 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
               const targetOwner = isNamedTaskAssignee(owner) ? owner : undefined;
               return <section key={column.tone} className={`task-person-cell task-stage-${column.tone}`} aria-label={name + " · " + column.label}
                 data-task-drop={column.state || undefined} data-task-owner={targetOwner}>
+                <div className="task-mobile-stage"><column.Icon size={15} aria-hidden="true" /><strong>{column.label}</strong><span>{cellTasks.length}</span></div>
                 {column.state && targetOwner ? <button type="button" className="task-person-drop" data-task-choose
                   aria-label={`Mover a ${name} · ${column.label}`}>Mover aquí</button> : null}
                 {cellTasks.map((record) => {
@@ -602,7 +602,7 @@ export function WorkView({ module, data, users, profile, query, recipient, today
   const newOffice = office && query.get("nuevo") === "1";
   const presetGuide = newOffice || newCase ? query.get("guia") ?? "" : "";
   const alert = query.get("alerta");
-  const alertTitle = newCase && (alert === "vencidas" || alert === "recogidas") ? alertCaseTitles[alert] : "";
+  const alertTitle = newCase && alert === "vencidas" ? alertCaseTitles.vencidas : "";
   const presetTitle = newOffice && presetGuide ? "Retiro en oficina" : alertTitle;
   const officeFields: Record<string, string> = newOffice && presetGuide
     ? { shipped: query.get("envio") ?? "", shipmentStatus: "Disponible para retiro en oficina",

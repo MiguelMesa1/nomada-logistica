@@ -35,6 +35,21 @@ export function destinationCityKeys(value: string) {
 }
 
 type DestinationSuggestion = { name: string; department: string };
+export type DestinationOption = DestinationSuggestion & { kind: "municipio" | "departamento" };
+
+function departmentKey(value: string) {
+  const key = destinationKey(value);
+  return ["guaj", "guajira", "la guajira"].includes(key) ? "la guajira" : key;
+}
+
+function departmentLabel(value: string) {
+  return departmentKey(value) === "la guajira" ? "La Guajira" : value;
+}
+
+function setupCatalog(db: DatabaseSync) {
+  db.function("coverage_department", { deterministic: true }, (value) => departmentKey(String(value ?? "")));
+  return db;
+}
 
 function spellingDistance(input: string, candidate: string) {
   let earlier: number[] = [];
@@ -108,7 +123,7 @@ export function useRecoveredDestinationCatalog(file: string) {
     throw error;
   }
   catalog?.close();
-  catalog = recovered;
+  catalog = setupCatalog(recovered);
   recoveredCatalogPath = file;
   sourceCatalog = undefined;
   regions = undefined;
@@ -118,12 +133,12 @@ function openCatalog() {
   if (catalog) return catalog;
   const file = destinationCatalogPath();
   if (!existsSync(file)) return null;
-  if (!file.endsWith(".sql")) return catalog = new DatabaseSync(file, { readOnly: true });
+  if (!file.endsWith(".sql")) return catalog = setupCatalog(new DatabaseSync(file, { readOnly: true }));
 
   const demoCatalog = new DatabaseSync(":memory:");
   demoCatalog.exec(readFileSync(file, "utf8"));
   demoCatalog.exec("pragma query_only = on");
-  return catalog = demoCatalog;
+  return catalog = setupCatalog(demoCatalog);
 }
 
 function destinationSources() {
@@ -136,6 +151,30 @@ function destinationSources() {
 
 export function destinationCarriers() {
   return [...new Set(destinationSources().map(({ carrier }) => carrier))].sort((a, b) => a.localeCompare(b, "es-CO"));
+}
+
+export function destinationAutocomplete(value: string, enabled: readonly string[] = defaultDestinationCarriers): DestinationOption[] {
+  const key = destinationKey(value.trim().slice(0, 64));
+  const catalog = openCatalog();
+  const sources = destinationSources().filter(({ carrier }) => enabled.includes(carrier)).map(({ id }) => id);
+  if (!catalog || key.length < 2 || !sources.length) return [];
+  const covered = `exists (select 1 from routes r where r.destination=p.id and r.source in (${sources.map(() => "?").join(",")}))`;
+  const cities = catalog.prepare(`
+    select min(p.name) as name, min(p.department) as department from places p
+    where p.search >= ? and p.search < ? and ${covered}
+    group by p.search, coverage_department(p.department)
+    order by p.search<>?, p.search, p.department limit 8
+  `).all(key, key + "\uffff", ...sources, key) as DestinationSuggestion[];
+  const departments = catalog.prepare(`
+    select min(p.department) as department from places p
+    where coverage_department(p.department) >= ? and coverage_department(p.department) < ? and ${covered}
+    group by coverage_department(p.department) order by length(coverage_department(p.department)) limit 3
+  `).all(key, key + "\uffff", ...sources) as { department: string }[];
+  const candidates = cities.length || departments.length ? cities : findSimilarDestinations(catalog, key, sources);
+  return [
+    ...departments.map(({ department }): DestinationOption => ({ name: departmentLabel(department), department: departmentLabel(department), kind: "departamento" })),
+    ...candidates.map(({ name, department }): DestinationOption => ({ name, department: departmentLabel(department), kind: "municipio" })),
+  ].slice(0, 8);
 }
 
 export function destinationCoverage(query: URLSearchParams, enabled: readonly string[] = defaultDestinationCarriers) {
@@ -154,12 +193,14 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
   const excluded = Boolean((requestedCarrier || typedCarrier) && !carrier || requestedTab && !tab);
   const payment = query.get("recaudo") ?? "";
   const selectedPayment = ["si", "no", "pendiente"].includes(payment) ? payment : "";
-  const filters = { buscar: search, origen: origin, general, transportadora: carrier, fuente: tab, recaudo: selectedPayment };
-  const destination = destinationKey(search);
+  const department = query.get("departamento")?.trim().slice(0, 120) || (departmentKey(search) === "la guajira" ? "La Guajira" : "");
+  const departmentOnly = Boolean(department && departmentKey(search) === departmentKey(department));
+  const filters = { buscar: search, origen: origin, general, transportadora: carrier, fuente: tab, recaudo: selectedPayment, departamento: department };
+  const destination = departmentOnly ? "" : destinationKey(search);
   const destinationNames = destinationCityKeys(search);
-  const destinationSearch = destinationAliases.find(({ keys }) => keys.includes(destination))?.name ?? search;
+  const destinationSearch = departmentOnly ? "" : destinationAliases.find(({ keys }) => keys.includes(destination))?.name ?? search;
   const originKey = destinationKey(origin);
-  const searched = Boolean(destination || (query.has("origen") && originKey) || carrier || tab || selectedPayment || excluded);
+  const searched = Boolean(destination || department || (query.has("origen") && originKey) || carrier || tab || selectedPayment || excluded);
   const summary: PaymentSummary[] = [1, -1, 0].map((value) => ({ payment: value, entries: 0, carriers: [] }));
   if (!catalog) return { catalogAvailable: false, sources, carriers, filters, catalogEntries: 0, searched,
     total: 0, page: 1, pages: 1, summary, carrierResults: [], rows: [], destinationSearch, suggestions: [] as DestinationSuggestion[] };
@@ -170,6 +211,10 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     .map(({ id }) => id);
   const conditions = [sourceIds.length ? `r.source in (${sourceIds.map(() => "?").join(",")})` : "0"];
   const params: SQLInputValue[] = [...sourceIds];
+  if (department) {
+    conditions.push("r.destination in (select id from places where coverage_department(department)=?)");
+    params.push(departmentKey(department));
+  }
 
   if (destination) {
     // Prefer the named municipality, including department qualifiers from the workbook.
@@ -248,13 +293,13 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     return payments.length ? [{ carrier, payments }] : [];
   });
   const total = summary.reduce((sum, item) => sum + (!selectedPayment || item.payment === paymentValue ? item.entries : 0), 0);
-  const suggestions = destination && !total ? findSimilarDestinations(catalog, destination, sourceIds) : [];
+  const suggestions = destination && !department && !total ? findSimilarDestinations(catalog, destination, sourceIds) : [];
   const pages = Math.max(1, Math.ceil(total / coveragePageSize));
   const requested = Number(query.get("pagina"));
   const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, pages) : 1;
   const rowFilter = selectedPayment ? `${where} and r.payment=?` : where;
   const rowParams = selectedPayment ? [...params, paymentValue] : params;
-  const order = destination ? "r.payment=0, r.payment desc, r.source, r.id" : "r.source, r.id";
+  const order = departmentOnly ? "r.destination, r.source, r.id" : destination ? "r.payment=0, r.payment desc, r.source, r.id" : "r.source, r.id";
   const entries = !total ? [] : catalog.prepare(`
     select r.id, s.carrier, s.name as source, o.name as origin, o.department as originDepartment,
       d.name as destination, d.department, r.payment, a.fields, r.source_row as sourceRow, r.source_column as sourceColumn
@@ -266,7 +311,8 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     order by ${order}`
   ).all(...rowParams, coveragePageSize, (page - 1) * coveragePageSize) as (Omit<CoverageRow, "fields"> & { fields: string })[];
   return { catalogAvailable: true, sources, carriers, filters, catalogEntries, searched, total, page, pages, summary, carrierResults, destinationSearch, suggestions,
-    rows: entries.map((row): CoverageRow => ({ ...row, ...(row.carrier === "Coordinadora" ? { origin: defaultCoverageOrigin, originDepartment: "" } : {}),
+    rows: entries.map((row): CoverageRow => ({ ...row, department: departmentLabel(row.department),
+      ...(row.carrier === "Coordinadora" ? { origin: defaultCoverageOrigin, originDepartment: "" } : {}),
       fields: JSON.parse(row.fields) as Record<string, string> })) };
 }
 

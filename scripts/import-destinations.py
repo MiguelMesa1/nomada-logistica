@@ -32,12 +32,12 @@ FLAT = {
     "DOMINA": (1, 2, 3, 4, 0),
     "COORDINADORA CON RECAUDO": (0, 0, 2, 1, 3),
     "COORDINADORA SIN RECAUDO": (0, 0, 2, 1, 3),
-    "INTER RAPIDISIMO": (1, 0, 2, 4, 6),
     "SERVIENTREGA CON RECAUDO": (2, 1, 4, 3, 9),
     "SERVIENTREGA SIN RECAUDO": (2, 1, 4, 3, 9),
     "TCC TIPOLOGIA": (1, 2, 3, 4, 0),
     "TCC": (0, 0, 1, 2, 5),
 }
+INTER_FIELDS = ("ciudad origen", "ciudad destino", "dpto", "contraentrega")
 
 
 def normalize(value):
@@ -152,6 +152,14 @@ def build(source, output):
                 headers = next((values for row, values in stream if row == header_row), None)
                 if not headers:
                     raise ValueError(f"Sin encabezado esperado: {sheet}")
+                if sheet == "INTER RAPIDISIMO":
+                    by_name = {normalize(label): column for column, label in headers.items()}
+                    if not set((*INTER_FIELDS, "trayecto")).issubset(by_name):
+                        raise ValueError("La hoja de Inter no contiene los encabezados esperados de ruta y recaudo")
+                    origin_col, destination_col, department_col, payment_col = (by_name[name] for name in INTER_FIELDS)
+                    flat = (origin_col, 0, destination_col, department_col, payment_col)
+                else:
+                    flat = FLAT.get(sheet)
                 matrix_start = MATRICES.get(sheet)
                 entries, incomplete, outside, batch = 0, 0, set(), []
                 for row_index, values in stream:
@@ -173,7 +181,7 @@ def build(source, output):
                             origin = place(headers[column]) if sheet == "COORDINADORA" else 0
                             batch.append((source_id, origin, destination, status, fields(details), row_index, column))
                     else:
-                        o, od, d, dd, pay = FLAT[sheet]
+                        o, od, d, dd, pay = flat
                         if d not in values or (o and o not in values):
                             incomplete += 1
                         origin = place(values.get(o, ""), values.get(od, ""))

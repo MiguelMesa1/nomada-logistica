@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { destinationCarriers, destinationCityKeys, destinationCoverage, destinationKey, isExcludedCarrier } from "../lib/destination-coverage.ts";
+import { destinationAutocomplete, destinationCarriers, destinationCityKeys, destinationCoverage, destinationKey, isExcludedCarrier } from "../lib/destination-coverage.ts";
 
 const lookup = (filters: Record<string, string>) => destinationCoverage(new URLSearchParams(filters));
 
@@ -75,6 +75,20 @@ test("Reconoce variantes de nombre para consultar la cobertura y la efectividad 
   assert.equal(result.destinationSearch, "Cali");
   assert.deepEqual(result.rows.map(({ id }) => id), canonical.rows.map(({ id }) => id));
   assert.deepEqual(destinationCityKeys("San José de Cúcuta"), ["cucuta", "san jose de cucuta"]);
+});
+
+test("Autocompleta La Guajira y respeta el recaudo y trayecto de Inter para el departamento elegido", () => {
+  const department = destinationAutocomplete("la gua").find(({ kind }) => kind === "departamento");
+  assert.equal(department?.name, "La Guajira");
+  const options = destinationAutocomplete("albania", ["Inter Rapidísimo"]);
+  assert(options.some(({ name, department }) => destinationKey(name) === "albania guajira" && department === "La Guajira"));
+  const results = lookup({ buscar: "Albania", departamento: "La Guajira", transportadora: "Inter Rapidísimo" });
+  assert(results.rows.length);
+  assert(results.rows.every(({ destination, payment, fields }) => destinationKey(destination) === "albania guajira" &&
+    payment === -1 && fields.TRAYECTO === "NACIONAL"));
+  const regional = lookup({ buscar: "La Guajira", transportadora: "Inter Rapidísimo" });
+  assert(regional.rows.some(({ destination, fields }) => destinationKey(destination) === "maicao" && fields.TRAYECTO === "DIFICIL ACCESO"));
+  assert.equal(regional.destinationSearch, "");
 });
 
 test("Excluye Servientrega del catálogo, de las coincidencias y de los enlaces anteriores", () => {

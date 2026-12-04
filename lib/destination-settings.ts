@@ -54,7 +54,7 @@ export async function enabledDestinationCarriers() {
 
 const cachedCarrierCoverage = unstable_cache(async (carrier: string, _catalogVersion: string) =>
   destinationCoverage(new URLSearchParams({ transportadora: carrier }), [carrier]),
-["nomada-destinos-transportadora-v5"], { revalidate: 86400 });
+["nomada-destinos-transportadora-v6"], { revalidate: 86400 });
 
 export async function warmDestinationCarrier(carrier: string) {
   const { mtimeMs, size } = statSync(destinationCatalogPath());

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { destinationCarriers, destinationCoverage, isExcludedCarrier } from "../lib/destination-coverage.ts";
+import { destinationCarriers, destinationCityKeys, destinationCoverage, destinationKey, isExcludedCarrier } from "../lib/destination-coverage.ts";
 
 const lookup = (filters: Record<string, string>) => destinationCoverage(new URLSearchParams(filters));
 
@@ -54,6 +54,27 @@ test("Una búsqueda de un municipio conocido evita mezclar destinos de nombre pa
   assert(result.rows.length);
   assert(result.rows.every(({ destination }) => /^cali(?:$|[\s_(])/i.test(destination)));
   assert(lookup({ buscar: "Cajic", transportadora: "Inter Rapidísimo" }).total > 0);
+});
+
+test("Sugiere un municipio con letras intercambiadas sin atribuirle rutas hasta seleccionarlo", () => {
+  const filters = { buscar: "Cajcia", transportadora: "Inter Rapidísimo" };
+  const result = lookup(filters);
+  assert.equal(result.total, 0);
+  assert.equal(destinationKey(result.suggestions[0]?.name ?? ""), "cajica");
+  const selected = lookup({ ...filters, buscar: result.suggestions[0].name });
+  assert(selected.rows.length);
+  assert(selected.rows.every(({ carrier }) => carrier === "Inter Rapidísimo"));
+  assert.deepEqual(lookup({ ...filters, buscar: "zxqpwx" }).suggestions, []);
+});
+
+test("Reconoce variantes de nombre para consultar la cobertura y la efectividad del mismo municipio", () => {
+  const filters = { origen: "", transportadora: "Inter Rapidísimo" };
+  const result = lookup({ ...filters, buscar: "Santiago de Cali" });
+  const canonical = lookup({ ...filters, buscar: "Cali" });
+  assert(result.total > 0);
+  assert.equal(result.destinationSearch, "Cali");
+  assert.deepEqual(result.rows.map(({ id }) => id), canonical.rows.map(({ id }) => id));
+  assert.deepEqual(destinationCityKeys("San José de Cúcuta"), ["cucuta", "san jose de cucuta"]);
 });
 
 test("Excluye Servientrega del catálogo, de las coincidencias y de los enlaces anteriores", () => {

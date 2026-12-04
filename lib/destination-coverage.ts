@@ -27,7 +27,6 @@ const destinationAliases = [
   ["Bogotá", "Bogotá D.C.", "Bogotá DC", "Santafé de Bogotá", "Santa Fe de Bogotá"],
   ["Cali", "Santiago de Cali"],
   ["Cúcuta", "San José de Cúcuta"],
-  ["Cartagena de Indias", "Cartagena Bolívar"],
 ].map(([name, ...aliases]) => ({ name, keys: [name, ...aliases].map(destinationKey) }));
 
 export function destinationCityKeys(value: string) {
@@ -63,17 +62,20 @@ function findSimilarDestinations(catalog: DatabaseSync, key: string, sources: nu
   ).all(...sources) as (DestinationSuggestion & { search: string })[];
   const compact = key.replaceAll(" ", "");
   const maxDistance = compact.length < 7 ? 1 : 2;
-  const matches = new Map<string, DestinationSuggestion & { distance: number }>();
+  const matches = new Map<string, { name: string; departments: Map<string, string>; distance: number }>();
   for (const { name, department, search } of places) {
+    if (search === key) continue;
     const candidate = search.replaceAll(" ", "");
     if (Math.abs(candidate.length - compact.length) > maxDistance) continue;
     const distance = spellingDistance(compact, candidate);
     if (distance > maxDistance) continue;
-    const existing = matches.get(search);
-    if (!existing || department.length > existing.department.length) matches.set(search, { name, department, distance });
+    const match = matches.get(search) ?? { name, departments: new Map<string, string>(), distance };
+    if (department) match.departments.set(destinationKey(department), department);
+    matches.set(search, match);
   }
   return [...matches.values()].sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name, "es-CO"))
-    .slice(0, 5).map(({ name, department }) => ({ name, department }));
+    .slice(0, 5).map(({ name, departments }) => ({ name,
+      department: departments.size === 1 ? [...departments.values()][0] : "" }));
 }
 
 export function isExcludedCarrier(value: string) {
@@ -173,8 +175,9 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     // Prefer the named municipality, including department qualifiers from the workbook.
     const namedPlace = catalog.prepare("select 1 from places where search=? limit 1").get(destination);
     if (destinationNames.length > 1) {
-      conditions.push(`r.destination in (select id from places where search in (${destinationNames.map(() => "?").join(",")}))`);
-      params.push(...destinationNames);
+      const aliases = destinationNames.map(() => "(search=? or (search >= ? and search < ?))").join(" or ");
+      conditions.push(`r.destination in (select id from places where ${aliases})`);
+      params.push(...destinationNames.flatMap((name) => [name, name + " ", name + "!"]));
     } else if (namedPlace) {
       conditions.push("r.destination in (select id from places where search=? or (search >= ? and search < ?))");
       params.push(destination, destination + " ", destination + "!");

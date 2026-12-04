@@ -22,7 +22,7 @@ const icons = {
 };
 const shortcuts: Record<LogisticsProfile["role"], Module[]> = {
   administrador: ["inicio", "guias", "pqrs", "turno"],
-  bodega: ["inicio", "guias", "turno", "insumos"],
+  bodega: ["inicio", "turno", "tareas", "guias"],
   pqrs: ["inicio", "pqrs", "novedades", "turno"],
   recuperacion: ["inicio", "destinos"],
 };
@@ -32,11 +32,15 @@ export function ModuleEmblem({ id }: { id: Module }) {
   return <span className="section-emblem" aria-hidden="true"><Icon size={31} strokeWidth={1.75} /></span>;
 }
 
-function NavItem({ id, current, compact = false }: { id: Module; current: Module; compact?: boolean }) {
+const compactLabels: Partial<Record<Module, string>> = {
+  guias: "Guías", pqrs: "PQRS", tareas: "Tareas", seguimiento: "Rastreo", oficina: "Retiros", destinos: "Destinos",
+};
+const warehouseShortcutLabels: Partial<Record<Module, string>> = { guias: "Tablero de bodega", tareas: labels.tareas };
+
+function NavItem({ id, current, label = labels[id] }: { id: Module; current: Module; label?: string }) {
   const Icon = icons[id];
-  const short: Partial<Record<Module, string>> = { guias: "Guías", pqrs: "PQRS", tareas: "Tareas", seguimiento: "Rastreo", oficina: "Retiros", destinos: "Destinos" };
   return <Link className="nav-link" data-module={id} href={id === "inicio" ? "/" : "/?modulo=" + id} prefetch={false} aria-current={current === id ? "page" : undefined}>
-    <Icon size={18} /><span>{compact ? short[id] ?? labels[id] : labels[id]}</span>
+    <Icon size={18} /><span>{label}</span>
   </Link>;
 }
 
@@ -139,7 +143,8 @@ export function LogisticsShell({ profile, current, date, children, sources }: {
       <main className="content" id="contenido">{children}</main>
     </div>
     <nav className="log-bottom" aria-label="Accesos rápidos">
-      {shortcuts[profile.role].map((id) => <NavItem id={id} current={current} compact key={id} />)}
+      {shortcuts[profile.role].filter((id) => canAccess(profile.role, id)).map((id) =>
+        <NavItem id={id} current={current} label={(profile.role === "bodega" ? warehouseShortcutLabels[id] : undefined) ?? compactLabels[id]} key={id} />)}
       <details className="log-menu" key={current}>
         <summary><Menu size={19} />Menú</summary>
         <div className="log-menu-panel">

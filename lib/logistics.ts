@@ -31,8 +31,7 @@ export function withActiveLogisticsRole(profile: LogisticsProfile, choice?: stri
 export const sections = {
   Inicio: ["inicio", "turno", "asistente"],
   Bodega: ["guias", "errores", "insumos", "mapa", "tareas"],
-  "PQRS y logística": ["pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones"],
-  "Control logístico": ["alertas"],
+  "PQRS y logística": ["pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones", "alertas"],
   Recuperación: ["destinos"],
   Sistema: ["administracion"],
 } as const;
@@ -45,7 +44,7 @@ export const labels: Record<Module, string> = {
   devoluciones: "Devoluciones", destinos: "Destinos contraentrega", administracion: "Administración", perfil: "Mi perfil",
 };
 const access: Record<Exclude<LogisticsRole, "administrador">, readonly Module[]> = {
-  bodega: ["inicio", "turno", "alertas", "destinos", "guias", "errores", "insumos", "mapa", "tareas"],
+  bodega: ["inicio", "turno", "guias", "errores", "insumos", "mapa", "tareas"],
   pqrs: ["inicio", "turno", "alertas", "destinos", "errores", "pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones"],
   recuperacion: ["inicio", "destinos"],
 };

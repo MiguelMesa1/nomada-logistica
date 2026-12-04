@@ -90,13 +90,13 @@ const messages: Record<string, string> = {
   "transportadora-deshabilitada": "Transportadora deshabilitada.",
   "transportadora-error": "No se pudo cambiar la configuración de la transportadora.",
   "usuario-creado": "Usuario creado. Ya puede ingresar con su correo y contraseña.",
-  "usuario-existe": "Ya hay una cuenta con ese correo. Revisa los usuarios existentes.",
+  "usuario-existe": "Ya hay una cuenta con ese correo. Si no aparece en Usuarios y roles, vuelve a intentar con la misma contraseña inicial.",
   "usuario-validacion": "Revisa el correo, el nombre, los roles y la contraseña. La contraseña debe cumplir la política de acceso.",
   "usuario-config": "Falta configurar el acceso de administración a InsForge para crear cuentas.",
   "usuario-auth-permiso": "InsForge rechazó el alta administrativa. Revisa la credencial de administración del portal.",
   "usuario-auth-limite": "InsForge limitó temporalmente las solicitudes de alta. Espera antes de volver a intentarlo.",
   "usuario-error": "No se pudo crear el usuario. Intenta de nuevo.",
-  "usuario-incompleto": "No se pudo confirmar el alta. Revisa la cuenta en InsForge antes de volver a intentarlo.",
+  "usuario-incompleto": "El alta quedó pendiente. Intenta completar el registro con el mismo correo y la misma contraseña inicial.",
   "usuario-demo": "El alta de usuarios está disponible en el portal con una cuenta administradora real.",
 };
 const eventModules = ["pqrs", "errores", "oficina", "cambios"] as const;

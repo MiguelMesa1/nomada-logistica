@@ -22,7 +22,7 @@ const icons = {
 };
 const shortcuts: Record<LogisticsProfile["role"], Module[]> = {
   administrador: ["inicio", "guias", "pqrs", "turno"],
-  bodega: ["tareas", "guias", "mapa"],
+  bodega: ["inicio", "tareas", "insumos", "mapa"],
   pqrs: ["inicio", "pqrs", "novedades", "turno"],
   recuperacion: ["inicio", "destinos"],
 };

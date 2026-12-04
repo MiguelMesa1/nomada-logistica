@@ -777,11 +777,11 @@ export function DestinationsView({ records, search, editable, carriers }: { reco
   </>;
 }
 
-export function AdminView({ users, actorId, data, audit, demo, passwordError }: {
-  users: LogisticsProfile[]; actorId: string; data: LogisticsData; audit: { actor: string; action: string; target: string; at: string }[]; demo: boolean; passwordError: boolean;
+export function AdminView({ users, actorId, data, audit, demo }: {
+  users: LogisticsProfile[]; actorId: string; data: LogisticsData; audit: { actor: string; action: string; target: string; at: string }[]; demo: boolean;
 }) {
   return <>
-    <LogisticsAccounts users={users} actorId={actorId} demo={demo} passwordError={passwordError} />
+    <LogisticsAccounts users={users} actorId={actorId} demo={demo} />
     <Card><CardHeader><CardTitle>Integraciones</CardTitle></CardHeader><CardContent>
       {[{ name: "Effi", id: "effi", data: data.effi }, { name: "Master Key", id: "master", data: data.masterSource }].map((source) =>
         <div className="log-line" key={source.id}><strong>{source.name}</strong><span className="muted">{source.data?.at ? stamp(source.data.at) : "Sin carga válida"}</span>

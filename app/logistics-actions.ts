@@ -14,7 +14,7 @@ import { isLogisticsRole, logisticsRoleCookie, logisticsRoleSelection } from "@/
 import { carrierName, defaultIdleDays, idleAlert, maxIdleDays } from "@/lib/carrier-metrics";
 import { idleLimits, saveIdleLimit } from "@/lib/carrier-settings";
 import { enabledDestinationCarriers, saveDestinationCarrier, warmDestinationCarrier } from "@/lib/destination-settings";
-import { lastCarrierMovement, effiTrackingCacheTag, findEffiTrackingGuide } from "@/lib/effi-insights";
+import { lastCarrierMovement, effiDispatchCacheTag, effiTrackingCacheTag, findEffiTrackingGuide } from "@/lib/effi-insights";
 import { effiPeriod, refreshReturnSnapshot } from "@/lib/effi-return-snapshots";
 import { prepareEvidence } from "@/lib/evidence";
 import { createLogisticsAccount } from "@/lib/logistics-accounts";
@@ -655,7 +655,10 @@ export async function resyncLogistics(form: FormData) {
   const source = field(form, "source") as SourceId;
   if (demo || !sourceIds.includes(source)) redirect(route("administracion", "invalido"));
   const result = await syncLogistics(source, actor.id);
-  if (result === "ok" && source === "effi") updateTag(effiTrackingCacheTag);
+  if (result === "ok" && source === "effi") {
+    updateTag(effiTrackingCacheTag);
+    updateTag(effiDispatchCacheTag);
+  }
   redirect(route("administracion", result === "ok" ? "guardado" : result));
 }
 
@@ -665,7 +668,10 @@ export async function syncSourceFromHeader(source: SourceId, _previous: HeaderSy
   const actor = await logisticsProfile();
   if (!actor || demo || !canAccess(actor.role, "administracion") || !sourceIds.includes(source)) return "unavailable";
   const result = await syncLogistics(source, actor.id).catch(() => "failed" as const);
-  if (result === "ok" && source === "effi") updateTag(effiTrackingCacheTag);
+  if (result === "ok" && source === "effi") {
+    updateTag(effiTrackingCacheTag);
+    updateTag(effiDispatchCacheTag);
+  }
   if (result !== "busy") refresh();
   return result;
 }

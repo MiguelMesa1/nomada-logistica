@@ -23,7 +23,7 @@ function RoleFields({ profile }: { profile?: LogisticsProfile }) {
   </>;
 }
 
-export function LogisticsAccounts({ users, actorId, demo, passwordError }: { users: LogisticsProfile[]; actorId: string; demo: boolean; passwordError: boolean }) {
+export function LogisticsAccounts({ users, actorId, demo }: { users: LogisticsProfile[]; actorId: string; demo: boolean }) {
   const editableUsers = users.filter((user) => !user.self_managed || user.id === actorId);
   return <>
     <Card id="crear-usuario" className="log-account-card">
@@ -52,6 +52,13 @@ export function LogisticsAccounts({ users, actorId, demo, passwordError }: { use
         </form>
       </CardContent>
     </Card>
+    {!demo && editableUsers.length > 0 ? <Card id="cambiar-clave" className="log-account-card">
+      <CardHeader>
+        <CardTitle>Cambiar contraseña de un usuario</CardTitle>
+        <CardDescription>Elige la cuenta e ingresa tu propia contraseña para autorizar el cambio.</CardDescription>
+      </CardHeader>
+      <CardContent><PasswordForm users={editableUsers} /></CardContent>
+    </Card> : null}
     <Card>
       <CardHeader><div><CardTitle>Usuarios y roles</CardTitle><CardDescription>Accesos del portal y la aplicación instalada.</CardDescription></div></CardHeader>
       <CardContent>
@@ -83,7 +90,6 @@ export function LogisticsAccounts({ users, actorId, demo, passwordError }: { use
             <Button type="submit">Actualizar usuario</Button>
           </form>
         </details>}
-        {editableUsers.length ? <PasswordForm users={editableUsers} expanded={passwordError} /> : null}
       </CardContent>
     </Card>
   </>;

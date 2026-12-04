@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { LogisticsShell, ModuleEmblem } from "@/components/logistics-shell";
 import { ConnectionNotice } from "@/components/connection-notice";
 import { DestinationCoverageView } from "@/components/destination-coverage";
+import { DispatchRefresh } from "@/components/dispatch-refresh";
 import { EffiOperations, EffiReturns, ReturnReasonsPanel, TrackingTimeline } from "@/components/effi-insights";
 import { GuideAlerts } from "@/components/delivery-inboxes";
 import { ShiftInbox } from "@/components/shift-inbox";
@@ -228,7 +229,8 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
   if (module === "insumos") types = ["movimiento"];
   if (module === "mapa" || module === "destinos") types = [module];
   const homeGuides = module === "inicio" && canAccess(profile.role, "guias");
-  const dispatchRequest = !demo && (module === "guias" || homeGuides)
+  const showLiveDispatches = !demo && (module === "guias" || homeGuides);
+  const dispatchRequest = showLiveDispatches
     ? effiDailyDispatches(date).catch(() => null) : Promise.resolve(null);
   const listRequest = guideView === "guias" ? dispatchRequest.then((dispatches) => logisticsGuidePage(guideView, date, query, dispatches?.guides))
     : guideView ? logisticsGuidePage(guideView, date, query) : Promise.resolve(null);
@@ -266,6 +268,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
   ]);
   const passwordError = Object.hasOwn(passwordMessages, notice) && notice !== "clave-guardada";
   return <>
+    {showLiveDispatches ? <DispatchRefresh /> : null}
     {module === "inicio" ? <LogisticsHome today={date} data={data} profile={profile} dashboard={dashboard} dispatches={!demo && homeGuides ? dispatchRequest : undefined} /> : null}
     {module === "alertas" ? <Suspense fallback={<TrackingLoading>Consultando guías en Effi…</TrackingLoading>}>
       <GuideAlerts today={date} profile={profile} query={query} />
@@ -310,7 +313,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     {module === "administracion" ? <>
       <LogybotModelSettings actor={profile} open={query.get("modelos") === "1"} />
       <LogybotHistory actor={profile} users={users} query={query} />
-      <AdminView users={users} actorId={profile.id} data={data} audit={audit} demo={demo} passwordError={passwordError} />
+      <AdminView users={users} actorId={profile.id} data={data} audit={audit} demo={demo} />
     </> : null}
     {module === "perfil" ? <ProfileSettings profile={profile} passwordError={passwordError} choosingPhoto={query.get("editarFoto") === "1"} /> : null}
   </>;

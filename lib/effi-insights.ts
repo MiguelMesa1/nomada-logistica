@@ -12,6 +12,7 @@ export { effiPeriod } from "./effi-return-snapshots";
 type Row = Record<string, unknown>;
 const effi = "https://effi.com.co";
 export const effiTrackingCacheTag = "effi-seguimiento";
+export const effiDispatchCacheTag = "effi-despachos";
 
 export const returnIndicator = unstable_cache(fetchReturnIndicator, ["effi-logistica-indicadores-v2"], { revalidate: 300 });
 
@@ -205,7 +206,7 @@ export const originalGuideEvents = unstable_cache(async (key: string, from: stri
 }, ["eventos-alertas-guia-v1"], { revalidate: 300 });
 
 export const effiDailyDispatches = unstable_cache((date: string) => dispatchesForPeriod(date, date),
-  ["effi-despachos-diarios-v2"], { revalidate: 120 });
+  ["effi-despachos-diarios-v3"], { revalidate: 120, tags: [effiDispatchCacheTag] });
 
 export const assistantDispatchRows = unstable_cache(async (from: string, to: string) =>
   (await dispatchesForPeriod(from, to)).guides.map((g) => ({ ciudad: g.city, transportadora: g.carrier })),
@@ -289,7 +290,7 @@ export const effiDispatches = unstable_cache(async (today: string, page: number)
     key: string(r.sucursal) + ":" + string(r.id), number: string(r.id_transaccion) || string(r.id),
     route: string(r.nombre_ruta_logistica), at: string(r.fecha_despacho), documents: string(r.cant_documentos), packages: string(r.cant_paquetes),
   })) };
-}, ["effi-relaciones-despacho-v1"], { revalidate: 180 });
+}, ["effi-relaciones-despacho-v2"], { revalidate: 45, tags: [effiDispatchCacheTag] });
 
 const cachedGuideHistory = unstable_cache(async (key: string, today: string, final: string, page: number) => {
   const [company, sucursal, id] = key.split(":");

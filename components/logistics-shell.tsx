@@ -22,7 +22,7 @@ const icons = {
 };
 const shortcuts: Record<LogisticsProfile["role"], Module[]> = {
   administrador: ["inicio", "guias", "pqrs", "turno"],
-  bodega: ["inicio", "turno", "tareas", "guias"],
+  bodega: ["tareas", "guias", "mapa"],
   pqrs: ["inicio", "pqrs", "novedades", "turno"],
   recuperacion: ["inicio", "destinos"],
 };
@@ -35,8 +35,6 @@ export function ModuleEmblem({ id }: { id: Module }) {
 const compactLabels: Partial<Record<Module, string>> = {
   guias: "Guías", pqrs: "PQRS", tareas: "Tareas", seguimiento: "Rastreo", oficina: "Retiros", destinos: "Destinos",
 };
-const warehouseShortcutLabels: Partial<Record<Module, string>> = { guias: "Tablero de bodega", tareas: labels.tareas };
-
 function NavItem({ id, current, label = labels[id] }: { id: Module; current: Module; label?: string }) {
   const Icon = icons[id];
   return <Link className="nav-link" data-module={id} href={id === "inicio" ? "/" : "/?modulo=" + id} prefetch={false} aria-current={current === id ? "page" : undefined}>
@@ -144,7 +142,7 @@ export function LogisticsShell({ profile, current, date, children, sources }: {
     </div>
     <nav className="log-bottom" aria-label="Accesos rápidos">
       {shortcuts[profile.role].filter((id) => canAccess(profile.role, id)).map((id) =>
-        <NavItem id={id} current={current} label={(profile.role === "bodega" ? warehouseShortcutLabels[id] : undefined) ?? compactLabels[id]} key={id} />)}
+        <NavItem id={id} current={current} label={profile.role === "bodega" && id === "tareas" ? labels.tareas : compactLabels[id]} key={id} />)}
       <details className="log-menu" key={current}>
         <summary><Menu size={19} />Menú</summary>
         <div className="log-menu-panel">

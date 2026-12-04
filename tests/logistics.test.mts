@@ -50,7 +50,8 @@ import { warehousePlan, warehouseZones } from "../lib/warehouse-plan.ts";
 test("PWA y escritorio usan la misma matriz con cuatro perfiles", () => {
   assert.equal(canAccess("administrador", "administracion"), true);
   assert.equal(canAccess("bodega", "tareas"), true);
-  assert.equal(canAccess("bodega", "turno"), true);
+  assert.equal(canAccess("bodega", "turno"), false);
+  assert.equal(canAccess("bodega", "mapa"), true);
   assert.equal(canAccess("bodega", "guias"), true);
   assert.equal(canAccess("bodega", "alertas"), false);
   assert.equal(canAccess("bodega", "destinos"), false);

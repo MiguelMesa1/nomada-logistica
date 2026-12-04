@@ -164,6 +164,7 @@ async function loadLogisticsPage({ searchParams }: PageProps) {
     const city = query.get("ciudad");
     redirect("/?" + new URLSearchParams({ modulo: "destinos", ...(city ? { buscar: city } : {}) }));
   }
+  if (requested === "turno" && profile.role === "bodega") redirect("/?modulo=tareas");
   if (requested === "turno" && profile.role === "recuperacion") redirect("/?modulo=destinos");
   if (requested === "alertas" && query.get("bandeja") === "oficina" && canAccess(profile.role, "oficina")) redirect("/?modulo=oficina");
   if (requested === "oficina" && query.get("vista") === "gestiones" && !query.has("nuevo") && !query.has("registro")) {

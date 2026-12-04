@@ -18,7 +18,7 @@ test("El turno muestra primero vencidos y conserva el acceso por área", () => {
   const priority = (due: string, priority: string) => shiftPriority({ due, priority, contact: "" }, "2026-12-01T15:00:00Z", "2026-12-01");
   assert.ok(priority("2026-11-30", "Media") < priority("", "Alta"));
   assert.ok(priority("2026-12-01", "Media") < priority("", "Media"));
-  assert.equal(canAccess("bodega", "turno"), true);
+  assert.equal(canAccess("bodega", "turno"), false);
   assert.equal(canAccess("pqrs", "turno"), true);
   assert.equal(canAccess("recuperacion", "turno"), false);
 });

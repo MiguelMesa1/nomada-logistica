@@ -44,7 +44,7 @@ export const labels: Record<Module, string> = {
   devoluciones: "Devoluciones", destinos: "Destinos contraentrega", administracion: "Administración", perfil: "Mi perfil",
 };
 const access: Record<Exclude<LogisticsRole, "administrador">, readonly Module[]> = {
-  bodega: ["inicio", "turno", "guias", "errores", "insumos", "mapa", "tareas"],
+  bodega: ["inicio", "guias", "errores", "insumos", "mapa", "tareas"],
   pqrs: ["inicio", "turno", "alertas", "destinos", "errores", "pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones"],
   recuperacion: ["inicio", "destinos"],
 };

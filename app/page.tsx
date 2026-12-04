@@ -28,6 +28,8 @@ import { canAccess, guideStatusCode, guideWithStatusDates, labels, returnReasonT
 import { logisticsAudit, logisticsData, logisticsGuideDashboard, logisticsGuidePage, logisticsRecords, logisticsSources, logisticsUsers, logisticsWarehousePlan } from "@/lib/logistics-store";
 import { bogotaDate } from "@/lib/format";
 import { demo } from "@/lib/store";
+import { isNoveltyCase } from "@/lib/novelty-case";
+import { isOpenManagement } from "@/lib/logistics";
 
 const descriptions: Record<Module, string> = {
   turno: "Pendientes del área y próximos contactos, en orden de atención.",
@@ -181,6 +183,9 @@ async function loadLogisticsPage({ searchParams }: PageProps) {
   }
   const module = Object.hasOwn(labels, requested) ? requested as Module : "inicio";
   if (!canAccess(profile.role, module)) redirect("/?aviso=permiso");
+  if (module === "pqrs" && query.has("novedad")) {
+    redirect("/?" + new URLSearchParams({ modulo: "novedades", novedad: query.get("novedad") ?? "", novedadGuia: query.get("guia") ?? "" }) + "#detalle-novedad");
+  }
   const admin = profile.role === "administrador";
   const date = bogotaDate();
   const section = Object.entries(sections).find(([, modules]) => (modules as readonly string[]).includes(module))?.[0] ?? "";
@@ -243,6 +248,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     stock: module === "insumos",
     homeSummary: module === "inicio",
     taskBoard: module === "tareas",
+    excludeNovelty: module === "pqrs" || module === "inicio",
     assigned: profile.role === "bodega" ? profile.id : undefined,
   };
   const dataRequest = opensGuide && !tracking ? listRequest.then((page) => page?.selected
@@ -267,6 +273,11 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     homeGuides ? logisticsGuideDashboard(date) : null,
   ]);
   const passwordError = Object.hasOwn(passwordMessages, notice) && notice !== "clave-guardada";
+  if (module === "pqrs" && query.has("caso")) {
+    const novelty = data.records.find((record) => record.id === query.get("caso") && isNoveltyCase(record));
+    if (novelty) redirect("/?" + new URLSearchParams({ modulo: "novedades", novedadCaso: novelty.id,
+      ...(isOpenManagement("pqrs", novelty.state) ? {} : { vistaNovedad: "finalizadas" }) }) + "#detalle-novedad");
+  }
   return <>
     {showLiveDispatches ? <DispatchRefresh /> : null}
     {module === "inicio" ? <LogisticsHome today={date} data={data} profile={profile} dashboard={dashboard} dispatches={!demo && homeGuides ? dispatchRequest : undefined} /> : null}
@@ -304,7 +315,9 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     {!assistantInHeader && showAssistant ? <LogisticsAssistant key={profile.id} floating={module !== "asistente"} enabled={assistantEnabled} /> : null}
     {recordView ? <WorkView module={recordView} data={data} users={users} profile={profile} query={query} recipient={recipient} today={date} /> : null}
     {module === "insumos" ? <StockView stock={data.stock} records={data.records} query={query} feedback={messages[notice]} /> : null}
-    {warehousePlan ? <MapView records={data.records} plan={warehousePlan} editable={admin} selectedZone={query.get("zona") ?? ""} /> : null}
+    {module === "mapa" ? warehousePlan?.length
+      ? <MapView records={data.records} plan={warehousePlan} editable={admin} selectedZone={query.get("zona") ?? ""} />
+      : <p className="warning" role="status">El plano operativo de bodega no está disponible.</p> : null}
     {coverage ? <>
       <DestinationCoverageView coverage={coverage} today={date} syncAt={data.effi?.at} settings={admin ? destinationCarriers() : undefined}
         settingsOpen={["transportadora-habilitada", "transportadora-deshabilitada", "transportadora-error"].includes(notice)} />

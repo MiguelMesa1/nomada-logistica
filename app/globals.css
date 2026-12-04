@@ -1280,8 +1280,11 @@ details[open] > summary .log-chevron { transform: rotate(180deg); }
 .task-day-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--control); font-size: 12px; }
 .task-day-progress progress { width: clamp(74px, 9vw, 150px); height: 9px; accent-color: var(--area, var(--primary)); }
 .task-person-scroll { min-width: 0; overflow-x: auto; padding-bottom: 8px; scrollbar-width: thin; }
-.task-person-grid { display: grid; grid-template-columns: 150px repeat(5, minmax(138px, 1fr)); gap: 9px; min-width: 876px; }
+.task-person-grid { display: grid; grid-template-columns: 150px repeat(4, minmax(138px, 1fr)); gap: 9px; min-width: 738px; }
 .task-person-grid[data-compact] { grid-template-columns: 150px minmax(170px, 1fr); min-width: 329px; }
+.task-filters .task-finish-drop { display: none; }
+.task-board-drag:is([data-task-selection], [data-dragging]) .task-finish-drop { display: inline-flex; }
+.task-filters .task-finish-drop[data-task-target] { outline: 2px solid currentColor; }
 .task-person-grid .task-person-lane { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; gap: 9px; }
 .task-person-header { display: flex; align-items: center; gap: 7px; padding: 10px; border: 1px solid var(--stage-edge, var(--border)); border-radius: 11px; color: var(--foreground); background: var(--stage-bg, var(--control)); font-size: 11px; font-weight: 800; text-transform: uppercase; }
 .task-person-header:first-child { color: var(--muted-foreground); background: transparent; border-color: transparent; }
@@ -1322,7 +1325,7 @@ details[open] > summary .log-chevron { transform: rotate(180deg); }
 }
 .source-pill time { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
 @media (max-width: 600px) {
-  .task-person-grid { grid-template-columns: 105px repeat(5, minmax(138px, 1fr)); min-width: 840px; }
+  .task-person-grid { grid-template-columns: 105px repeat(4, minmax(138px, 1fr)); min-width: 693px; }
   .task-person-grid[data-compact] { grid-template-columns: 105px minmax(150px, 1fr); min-width: 264px; }
 }
 .guide-state-cell { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 4px; }

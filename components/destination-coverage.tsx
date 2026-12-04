@@ -33,7 +33,7 @@ const paymentLabels = [
 export function DestinationCoverageView({ coverage, settings, settingsOpen, today, syncAt }: {
   coverage: DestinationCoverage; settings?: string[]; settingsOpen?: boolean; today: string; syncAt?: string;
 }) {
-  const { catalogAvailable, sources, carriers, filters, catalogEntries, searched, total, page, pages, rows, carrierResults } = coverage;
+  const { catalogAvailable, sources, carriers, filters, catalogEntries, searched, total, page, pages, rows, carrierResults, destinationSearch, suggestions } = coverage;
   const pageLink = (selection: DestinationCoverage["filters"], pageNumber = 1, results = true) =>
     coverageUrl(selection, pageNumber, results);
   const rowsByCarrier = new Map<string, typeof rows>();
@@ -111,9 +111,17 @@ export function DestinationCoverageView({ coverage, settings, settingsOpen, toda
           <CardDescription>{[filters.buscar, filters.general ? "Matrices sin ciudad de origen" : filters.origen && "Desde " + filters.origen, filters.fuente || filters.transportadora].filter(Boolean).join(" · ") || "Todos los orígenes"}</CardDescription></div>
         {catalogAvailable ? <span className="tag">{number(total)} {total === 1 ? "registro" : "registros"}</span> : null}
       </CardHeader>
-      {destinationKey(filters.buscar) ? <CardContent>
-        <Suspense key={filters.buscar} fallback={<p className="muted" role="status">Consultando efectividad de entrega en Effi…</p>}>
-          <DestinationEffectiveness search={filters.buscar} today={today} syncAt={syncAt} />
+      {suggestions.length ? <CardContent>
+        <nav className="coverage-scopes" aria-label="Municipios con nombres parecidos">
+          <strong>¿Buscabas alguno de estos municipios?</strong>
+          {suggestions.map(({ name, department }) => <Link key={name} href={pageLink({ ...filters, buscar: name })} prefetch={false}>
+            {name}{department ? " · " + department : ""}
+          </Link>)}
+        </nav>
+      </CardContent> : null}
+      {destinationKey(destinationSearch) ? <CardContent>
+        <Suspense key={destinationSearch} fallback={<p className="muted" role="status">Consultando efectividad de entrega en Effi…</p>}>
+          <DestinationEffectiveness search={destinationSearch} today={today} syncAt={syncAt} />
         </Suspense>
       </CardContent> : null}
       {carrierResults.length ? <CardContent className="coverage-carrier-results">

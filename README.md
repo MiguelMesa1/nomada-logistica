@@ -48,7 +48,7 @@ El encabezado permite sincronizar Effi y Master Key según los permisos del usua
 
 Para usar Destinos contraentrega con datos operativos, prepara el catálogo fuera del repositorio desde un Excel autorizado. Instala `lxml` en el entorno de Python y ejecuta `python scripts/import-destinations.py "ruta-al-archivo.xlsx"`. Pon el resultado `data/destinos.sqlite` a disposición del servidor como parte del despliegue privado.
 
-El mapa incluye una distribución de ejemplo. Para usar un plano operativo, entrega `data/plano-bodega.json` al servidor de forma privada. La estructura de cada zona está definida en `lib/warehouse-plan.ts`.
+El mapa operativo usa `data/plano-bodega.json`. La estructura de cada zona está definida en `lib/warehouse-plan.ts`. Si el despliegue se construye desde Git, guarda una copia privada del plano y del catálogo de destinos en InsForge con `node --env-file=.env.local scripts/publish-operational-data.mts --publish`. Usa `--check` para validar ambos archivos sin conectarte. El portal carga esas copias cuando faltan los archivos locales. Reinicia el servidor después de actualizar el catálogo para que las instancias que ya lo abrieron vuelvan a cargarlo. Los datos de ejemplo del mapa se reservan para la demostración.
 
 ## Datos privados
 

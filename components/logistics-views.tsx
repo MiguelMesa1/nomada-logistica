@@ -23,6 +23,8 @@ import { canAccess, canManagePackingErrors, changeReasons, guideDispatchDate, gu
 import { number } from "@/lib/format";
 import { workRecordFields } from "@/lib/work-record-fields";
 import type { WarehouseZone } from "@/lib/warehouse-plan";
+import { isNoveltyCase } from "@/lib/novelty-case";
+import { alertCaseTitles } from "@/lib/alert-cases";
 
 function moduleLink(module: Module, extra: Record<string, string> = {}) {
   const query = new URLSearchParams({ modulo: module });
@@ -94,7 +96,7 @@ export function LogisticsHome({ data, profile, dashboard, dispatches, today }: {
 }) {
   const counts = dashboard?.counts;
   const tasks = data.records.filter((row) => row.type === "tareas" && !["Completada", "Cancelada"].includes(row.state));
-  const cases = data.records.filter((row) => row.type === "pqrs" && isOpenCase(row));
+  const cases = data.records.filter((row) => row.type === "pqrs" && !isNoveltyCase(row) && isOpenCase(row));
   const canGuides = canAccess(profile.role, "guias");
   const reportedProgress = data.master?.progress.trim().match(/^(\d{1,3}(?:[,.]\d+)?)\s*%$/)?.[1];
   const progress = reportedProgress === undefined ? null : Math.min(100, Number(reportedProgress.replace(",", ".")));
@@ -196,6 +198,9 @@ export function TrackingExpedient({ selected, records, effiAt, showPqrs, carrier
         {selected.returnNumber ? <div><dt>Guía de devolución</dt><dd>{selected.returnNumber}</dd></div> : null}
       </dl>
       {linked.length ? <ul className="tracking-record-links">{linked.map((record) => {
+        if (isNoveltyCase(record)) return <li key={record.id}><Link href={moduleLink("novedades", {
+          vistaNovedad: isOpenCase(record) ? "" : "finalizadas", novedadCaso: record.id,
+        }) + "#detalle-novedad"} prefetch={false}>{record.title}</Link><small>{record.state}</small></li>;
         const module = record.type as "pqrs" | "cambios" | "oficina";
         const anchor = module === "pqrs" ? "#caso-" : module === "cambios" ? "#cambio-" : "#registro-";
         return <li key={record.id}><Link href={moduleLink(module, { [module === "pqrs" ? "caso" : "registro"]: record.id }) + anchor + record.id} prefetch={false}>
@@ -436,23 +441,26 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
   const focused = query.get("editar") || query.get("eliminar") || query.get("tarea");
   const onlyOverdue = query.get("filtroTareas") === "atrasadas" && !focused;
   const cancelled = records.filter(({ state }) => state === "Cancelada");
-  const onlyCancelled = query.get("filtroTareas") === "canceladas" || cancelled.some(({ id }) => id === focused);
+  const completedTasks = records.filter(({ state }) => state === "Completada");
+  const archiveStage = cancelled.some(({ id }) => id === focused) ? "Cancelada" : completedTasks.some(({ id }) => id === focused) ? "Completada"
+    : query.get("filtroTareas") === "canceladas" ? "Cancelada" : query.get("filtroTareas") === "completadas" ? "Completada" : "";
   const backlog = { state: "", label: "Atrasadas", Icon: CircleAlert, tone: "overdue" };
-  const columns = onlyCancelled ? taskStages.slice(-1) : [...taskStages.slice(0, -1), backlog];
-  const tasks = records.filter(({ state, id }) => onlyCancelled ? state === "Cancelada" : onlyOverdue ? overdue.has(id) : state !== "Cancelada");
+  const columns = archiveStage ? taskStages.filter(({ state }) => state === archiveStage) : [...taskStages.slice(0, 3), backlog];
+  const tasks = records.filter(({ state, id }) => archiveStage ? state === archiveStage : onlyOverdue ? overdue.has(id) : state !== "Cancelada" && state !== "Completada");
   const columnFor = (record: WorkRecord) => overdue.has(record.id) ? "overdue" : taskStages.find(({ state }) => state === record.state)?.tone ?? "pending";
   const unassigned = "Sin responsable";
   const ownerFor = (record: WorkRecord) => record.assigned || unassigned;
   const ownerName = (owner: string) => isNamedTaskAssignee(owner) || owner === unassigned ? owner : names.get(owner)
     ?? (owner === profile.id || owner === "demo-bodega" ? "Cuenta de Bodega" : "Responsable anterior");
-  const owners = [...new Set([...taskAssignees, ...tasks.map(ownerFor)])];
+  const owners = [...new Set([...(archiveStage ? [] : taskAssignees), ...tasks.map(ownerFor)])];
   const todaysTasks = records.filter(({ due, state }) => due === today && state !== "Cancelada");
   const completed = todaysTasks.filter(({ state }) => state === "Completada").length;
   const active = taskStages.find(({ state }) => state === query.get("etapa")) ?? taskStages[0];
   return <Card className="task-board task-person-board" id="tablero-tareas">
     <CardHeader className="task-board-header"><div className="task-board-title">
       <span className="task-board-emblem"><ClipboardList size={23} aria-hidden="true" /></span>
-      <div><CardTitle>Tareas del día</CardTitle><CardDescription>Arrastra una tarjeta para cambiar la etapa o el responsable.</CardDescription></div>
+      <div><CardTitle>{archiveStage === "Completada" ? "Tareas completadas" : archiveStage ? "Tareas canceladas" : "Tareas del día"}</CardTitle>
+        <CardDescription>{archiveStage ? "Consulta el detalle y el historial de cada tarea." : "Arrastra una tarjeta para cambiar la etapa o el responsable."}</CardDescription></div>
     </div>
       <div className="task-day-progress"><span>Hoy</span><progress value={completed} max={todaysTasks.length || 1}
         aria-label="Tareas completadas de hoy" /><strong>{completed} de {todaysTasks.length} completadas</strong></div>
@@ -461,14 +469,19 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
       </Link>
     </CardHeader>
     <CardContent>
-      <nav className="log-segments task-filters" aria-label="Filtrar por vencimiento">
-        <Link prefetch={false} href={moduleLink("tareas") + "#tablero-tareas"} aria-current={!onlyOverdue && !onlyCancelled ? "page" : undefined}>Tablero <span>{records.length - cancelled.length}</span></Link>
+      <TaskBoardDrag>
+      <nav className="log-segments task-filters" aria-label="Vistas de tareas">
+        <Link prefetch={false} href={moduleLink("tareas") + "#tablero-tareas"} aria-current={!onlyOverdue && !archiveStage ? "page" : undefined}>Tablero <span>{records.length - cancelled.length - completedTasks.length}</span></Link>
         <Link prefetch={false} className="task-overdue-filter" href={moduleLink("tareas", { filtroTareas: "atrasadas" }) + "#tablero-tareas"}
           aria-current={onlyOverdue ? "page" : undefined}><CircleAlert size={16} aria-hidden="true" />Atrasadas <span>{overdue.size}</span></Link>
+        <Link prefetch={false} href={moduleLink("tareas", { filtroTareas: "completadas" }) + "#tablero-tareas"}
+          aria-current={archiveStage === "Completada" ? "page" : undefined}>Completadas <span>{completedTasks.length}</span></Link>
         {cancelled.length ? <Link prefetch={false} href={moduleLink("tareas", { filtroTareas: "canceladas" }) + "#tablero-tareas"}
-          aria-current={onlyCancelled ? "page" : undefined}>Canceladas <span>{cancelled.length}</span></Link> : null}
+          aria-current={archiveStage === "Cancelada" ? "page" : undefined}>Canceladas <span>{cancelled.length}</span></Link> : null}
+        {!archiveStage ? <button type="button" className="button button-outline task-finish-drop" data-task-drop="Completada" data-task-choose>
+          <CheckCircle2 size={16} aria-hidden="true" />Completar tarea</button> : null}
       </nav>
-      <TaskBoardDrag><div className="task-person-scroll" role="region" aria-label="Tablero por responsable" tabIndex={0}>
+      {owners.length ? <div className="task-person-scroll" role="region" aria-label="Tablero por responsable" tabIndex={0}>
         <div className="task-person-grid" data-compact={columns.length === 1 || undefined}>
         <div className="task-person-header"><span>Responsable</span></div>
         {columns.map(({ label, Icon, tone }) => <div className={`task-person-header task-stage-${tone}`} key={tone}>
@@ -481,7 +494,8 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
           return <section className="task-person-lane" key={owner} aria-label={name}>
             <header className="task-person-owner"><strong>{name}</strong><small>Carga activa <b>{load} {load === 1 ? "tarea" : "tareas"}</b></small></header>
             {columns.map((column) => {
-              const cellTasks = own.filter((record) => columnFor(record) === column.tone).sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999"));
+              const cellTasks = own.filter((record) => columnFor(record) === column.tone).sort((a, b) => archiveStage
+                ? b.updated.localeCompare(a.updated) : (a.due || "9999").localeCompare(b.due || "9999"));
               const targetOwner = isNamedTaskAssignee(owner) ? owner : undefined;
               return <section key={column.tone} className={`task-person-cell task-stage-${column.tone}`} aria-label={name + " · " + column.label}
                 data-task-drop={column.state || undefined} data-task-owner={targetOwner}>
@@ -535,7 +549,8 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
           </section>;
         })}
         </div>
-      </div></TaskBoardDrag>
+      </div> : <p className="empty">Todavía no hay tareas {archiveStage === "Completada" ? "completadas" : "canceladas"}.</p>}
+      </TaskBoardDrag>
     </CardContent>
   </Card>;
 }
@@ -573,7 +588,8 @@ export function WorkView({ module, data, users, profile, query, recipient, today
   recipient?: { name: string; phone: string; secondPhone: string };
 }) {
   const records = data.records.filter((row) => row.type === module &&
-    (module !== "oficina" || isOpenManagement("oficina", row.state) || row.id === query.get("registro")));
+    (module !== "oficina" || isOpenManagement("oficina", row.state) || row.id === query.get("registro")) &&
+    (module !== "pqrs" || !isNoveltyCase(row)));
   const writable = module !== "errores" || canManagePackingErrors(profile.role);
   const pqrs = module === "pqrs";
   const changes = module === "cambios";
@@ -585,8 +601,9 @@ export function WorkView({ module, data, users, profile, query, recipient, today
   const office = module === "oficina";
   const newOffice = office && query.get("nuevo") === "1";
   const presetGuide = newOffice || newCase ? query.get("guia") ?? "" : "";
-  const novelty = newCase ? query.get("novedad") ?? "" : "";
-  const presetTitle = newOffice && presetGuide ? "Retiro en oficina" : novelty ? query.get("titulo") ?? "" : "";
+  const alert = query.get("alerta");
+  const alertTitle = newCase && (alert === "vencidas" || alert === "recogidas") ? alertCaseTitles[alert] : "";
+  const presetTitle = newOffice && presetGuide ? "Retiro en oficina" : alertTitle;
   const officeFields: Record<string, string> = newOffice && presetGuide
     ? { shipped: query.get("envio") ?? "", shipmentStatus: "Disponible para retiro en oficina",
       customer: recipient?.name ?? "", phone: recipient?.phone ?? "", secondPhone: recipient?.secondPhone ?? "" } : {};
@@ -616,21 +633,21 @@ export function WorkView({ module, data, users, profile, query, recipient, today
     else eventsByRecord.set(event.title, [event]);
   }
   const recordGuide = module !== "tareas" ? <label>{module === "cambios" || pqrs ? "Guía o referencia" : "Guía"}
-    <input name="guide" list="log-guide-ids" maxLength={100} required={office} readOnly={Boolean(novelty)}
+    <input name="guide" list="log-guide-ids" maxLength={100} required={office || Boolean(alertTitle)} readOnly={Boolean(alertTitle)}
       defaultValue={presetGuide} placeholder={prompts ? "Ej. 240000000001" : undefined} />
   </label> : null;
   const registration = module !== "errores" && (!pqrs || newCase) && (!changes || newChange) && (!office || newOffice) && (module !== "tareas" || newTask) ?
     <Card id={newTask ? "nueva-tarea" : newCase ? "nuevo-caso" : newChange ? "registrar-cambio" : newOffice ? "registrar-oficina" : undefined}
       className={newOffice ? "office-side-panel office-registration-panel" : newTask || newCase ? "log-new-case" : undefined} tabIndex={newTask || newCase || newOffice ? -1 : undefined}>
-      <CardHeader><div><CardTitle>{newLabel[module]}</CardTitle>{novelty ? <CardDescription>Caso vinculado a un reporte de Effi</CardDescription> : null}</div>
+      <CardHeader><div><CardTitle>{newLabel[module]}</CardTitle>{alertTitle ? <CardDescription>Caso vinculado a una alerta de guía</CardDescription> : null}</div>
         {newOffice ? <Link className="text-link" href={moduleLink("oficina", { vista: "gestiones" })}>Cancelar</Link> : null}
         {newTask ? <Link className="text-link" href={moduleLink("tareas", { etapa: query.get("etapa") ?? "" }) + "#tablero-tareas"}>Cancelar</Link> : null}
-        {newCase ? <Link className="text-link" href={novelty ? moduleLink("novedades") + "#effi-consulta" : moduleLink("pqrs", caseContext) + "#listado-casos"}>Cancelar</Link> : null}</CardHeader>
+        {newCase ? <Link className="text-link" href={alertTitle && alert ? moduleLink("alertas", { bandeja: alert }) : moduleLink("pqrs", caseContext) + "#listado-casos"}>Cancelar</Link> : null}</CardHeader>
       <CardContent><form action={createWorkRecord} className={newOffice ? "management-update-form" : "admin-form"}>
         <input type="hidden" name="type" value={module} />
         {newOffice && query.get("retiro") ? <input type="hidden" name="retiro" value={query.get("retiro") ?? ""} /> : null}
-        {novelty ? <input type="hidden" name="effiNovelty" value={novelty} /> : null}
-        <label>{prompts?.title ?? "Título"}<input name="title" maxLength={130} defaultValue={presetTitle} placeholder={prompts?.titleExample} required /></label>
+        {alertTitle ? <input type="hidden" name="alerta" value={alert ?? ""} /> : null}
+        <label>{prompts?.title ?? "Título"}<input name="title" maxLength={130} defaultValue={presetTitle} placeholder={prompts?.titleExample} readOnly={Boolean(alertTitle)} required /></label>
         {recordGuide}
         {module === "tareas" || module === "pqrs" ? <WorkScheduleFields defaultDue={newTask ? today : undefined} /> : null}
         {module === "tareas" ? <TaskAssigneeField users={users} warehouseOnly={profile.role === "bodega"} /> : null}

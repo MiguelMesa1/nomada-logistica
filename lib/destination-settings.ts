@@ -1,15 +1,47 @@
-import { statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { promisify } from "node:util";
+import { gunzip } from "node:zlib";
 import { unstable_cache } from "next/cache";
-import { defaultDestinationCarriers, destinationCarriers, destinationCatalogPath, destinationCoverage } from "./destination-coverage";
+import { defaultDestinationCarriers, destinationCarriers, destinationCatalogPath, destinationCoverage, useRecoveredDestinationCatalog } from "./destination-coverage";
+import { destinationCatalogSource } from "./operational-assets";
 import { database, demo } from "./store";
 
 const destinationId = (carrier: string) => "destinos:transportadora:" + carrier;
 const demoSettings = globalThis as typeof globalThis & { nomadaDestinationCarriers?: Set<string> };
 const demoCarriers = () => demoSettings.nomadaDestinationCarriers ??= new Set(defaultDestinationCarriers);
 const defaults: readonly string[] = defaultDestinationCarriers;
+const unpackCatalog = promisify(gunzip);
+let catalogLoad: Promise<void> | undefined;
+
+async function loadPrivateCatalog() {
+  const { rows } = await database().query<{ packed: Buffer }>(`select decode(payload->>'gzip','base64') as packed
+    from logistica.sources where id=$1 and status='ok'`, [destinationCatalogSource]);
+  if (!rows[0]?.packed) return;
+  const content = await unpackCatalog(rows[0].packed, { maxOutputLength: 128 * 1024 * 1024 });
+  const dir = await mkdtemp(path.join(tmpdir(), "nomada-destinos-"));
+  const file = path.join(dir, "destinos.sqlite");
+  try {
+    await writeFile(file, content, { mode: 0o600 });
+    useRecoveredDestinationCatalog(file);
+  } catch (error) {
+    await rm(file, { force: true });
+    throw error;
+  }
+}
+
+export async function availableDestinationCarriers() {
+  if (!demo && process.env.DATABASE_URL && !existsSync(destinationCatalogPath())) {
+    catalogLoad ??= loadPrivateCatalog().catch(() => {}).finally(() => { catalogLoad = undefined; });
+    await catalogLoad;
+  }
+  return destinationCarriers();
+}
 
 export async function enabledDestinationCarriers() {
-  const available = destinationCarriers();
+  const available = await availableDestinationCarriers();
   if (!available.length) return available;
   if (demo) return available.filter((carrier) => demoCarriers().has(carrier));
   const { rows } = await database().query<{ id: string; enabled: boolean }>(

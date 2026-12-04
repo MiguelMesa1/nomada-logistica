@@ -5,7 +5,8 @@ import { carrierName } from "@/lib/carrier-metrics";
 import { monitoredGuides } from "@/lib/carrier-settings";
 import { generatedDeliveryGuides, relatedDispatchGuides, originalGuideEvents, effiPeriod } from "@/lib/effi-insights";
 import { canAccess, guideStatus, type LogisticsProfile, type Guide } from "@/lib/logistics";
-import { logisticsData, shiftItems } from "@/lib/logistics-store";
+import { logisticsAlertCases, logisticsData } from "@/lib/logistics-store";
+import { alertCaseTitles, indexAlertCases, linkedAlertCase } from "@/lib/alert-cases";
 import { calendarDays, carrierReceived, pickupBusinessDays } from "@/lib/delivery-alerts";
 import { addDays, validDate } from "@/lib/format";
 import { demo } from "@/lib/store";
@@ -24,13 +25,12 @@ export function GuideAlerts(props: Props & { profile: LogisticsProfile }) {
     {inbox === "actividad" ? <IdleAlertsView {...props} /> : <DeliveryInbox {...props} inbox={inbox} />}</>;
 }
 
-function AlertLinks({ guide, profile, cases }: { guide: Guide; profile: LogisticsProfile; cases: Map<string,string> | null }) {
-  const existing = cases?.get(guide.id) ?? cases?.get(guide.number);
+function AlertLinks({ guide, profile, existing, inbox }: { guide: Guide; profile: LogisticsProfile; existing?: string; inbox: Exclude<Inbox,"actividad"> }) {
   const caseUrl = existing ? "/?" + new URLSearchParams({ modulo: "pqrs", caso: existing }) + "#caso-" + existing :
-    "/?" + new URLSearchParams({ modulo: "pqrs", nuevo: "1", guia: guide.number }) + "#nuevo-caso";
+    "/?" + new URLSearchParams({ modulo: "pqrs", nuevo: "1", guia: guide.id, alerta: inbox }) + "#nuevo-caso";
   return <div className="carrier-alert-links">
     <Link className="text-link" prefetch={false} href={"/?" + new URLSearchParams({ modulo: canAccess(profile.role, "seguimiento") ? "seguimiento" : "guias", guia: guide.id }) + "#expediente-guia"}>Ver guía</Link>
-    {cases ? <Link className="button button-outline" prefetch={false} href={caseUrl}>{existing ? "Abrir caso PQRS" : "Crear caso PQRS"}</Link> : null}
+    {canAccess(profile.role, "pqrs") ? <Link className="button button-outline" prefetch={false} href={caseUrl}>{existing ? "Continuar caso PQRS" : "Crear caso PQRS"}</Link> : null}
   </div>;
 }
 
@@ -51,11 +51,11 @@ async function DeliveryInbox({ inbox, today, query, profile }: Props & { inbox: 
   ]).catch(() => null);
   if (!data) return <p role="status" className="warning">No se pudo confirmar la información de esta bandeja. Vuelve a consultar.</p>;
   const [guides,rules] = data;
-  const candidates = guides.filter((g) => g.active && !["4","5","6","7","9"].includes(g.state) &&
+  const candidates = [...new Map(guides.map((guide) => [guide.id, guide])).values()].filter((g) => g.active && !["4","5","6","7","9"].includes(g.state) &&
     (pickup ? g.relation && g.dispatchDate && g.dispatchDate >= from && g.dispatchDate <= to :
       g.expectedDelivery && validDate(g.expectedDelivery) && g.expectedDelivery < today));
   const carriers = [...new Set([...candidates.map(carrierName), ...rules.keys()])].sort();
-  const rows: DeliveryRow[] = [];
+  const detected: DeliveryRow[] = [];
   let failed = 0;
   const filtered = candidates.filter((g) => !selected || carrierName(g) === selected);
   async function evaluate(g: Guide) {
@@ -65,19 +65,22 @@ async function DeliveryInbox({ inbox, today, query, profile }: Props & { inbox: 
       const days = pickupBusinessDays(g.dispatchDate!,today,clock,rule.cutoff);
       if (days < rule.days) return;
       const events = demo ? [] : await originalGuideEvents(g.id,g.created.slice(0,10),today);
-      if (!carrierReceived(events)) rows.push({guide:g,days,urgent:days > rule.days,detail:"Relación "+g.relation+" · Salida "+g.dispatchDate});
-    } else rows.push({guide:g,days:calendarDays(g.expectedDelivery!,today),detail:"Entrega esperada · "+g.expectedDelivery});
+      if (!carrierReceived(events)) detected.push({guide:g,days,urgent:days > rule.days,detail:"Relación "+g.relation+" · Salida "+g.dispatchDate});
+    } else detected.push({guide:g,days:calendarDays(g.expectedDelivery!,today),detail:"Entrega esperada · "+g.expectedDelivery});
   }
   for (let i=0;i<filtered.length;i+=5) {
     await Promise.all(filtered.slice(i,i+5).map((g) => evaluate(g).catch(() => {
       failed++;
     })));
   }
+  const cases = await logisticsAlertCases(detected.flatMap(({ guide }) => [guide.id, guide.number]), alertCaseTitles[inbox])
+    .then((records) => indexAlertCases(records, alertCaseTitles[inbox])).catch(() => null);
+  const caseFor = (guide: Guide) => cases && linkedAlertCase(cases, guide, (pickup ? guide.dispatchDate : guide.expectedDelivery) ?? "");
+  const rows = detected.filter(({ guide }) => !caseFor(guide)?.resolved);
   rows.sort((a,b) => Number(Boolean(b.urgent))-Number(Boolean(a.urgent)) || b.days-a.days || a.guide.number.localeCompare(b.guide.number));
   const pages = Math.max(1,Math.ceil(rows.length/25));
   const page = Math.max(1,Math.min(pages, Math.floor(Number(query.get("pagina")) || 1)));
   const visible = rows.slice((page-1)*25,page*25);
-  const cases = canAccess(profile.role,"pqrs") ? await shiftItems(profile,visible.flatMap(({guide}) => [guide.id,guide.number])).then((items) => new Map(items.map((r) => [r.guide,r.id]))).catch(() => null) : null;
   const url = (n:number) => "/?"+new URLSearchParams({modulo:"alertas",bandeja:inbox,transportadora:selected,periodo:month,pagina:String(n)});
   return <>
     <form action="/" className="filters"><input type="hidden" name="modulo" value="alertas"/><input type="hidden" name="bandeja" value={inbox}/>
@@ -98,9 +101,9 @@ async function DeliveryInbox({ inbox, today, query, profile }: Props & { inbox: 
         {visible.map(({guide,days,detail,urgent}) => <article className="carrier-alert-row" key={guide.id}>
           <div><strong>Guía {guide.number}</strong><p className="muted">{carrierName(guide)} · {guide.city} · {guideStatus[guide.state] || guide.status || "Sin estado"}</p></div>
           <div>{urgent ? <span className="warning">Prioridad alta </span> : null}<strong>{days+" "+(days===1?"día":"días")+(pickup ? (days===1?" hábil":" hábiles") : " de retraso")}</strong><p className="muted">{detail}</p></div>
-          <AlertLinks guide={guide} profile={profile} cases={cases}/></article>)}
+          <AlertLinks guide={guide} profile={profile} existing={caseFor(guide)?.id} inbox={inbox}/></article>)}
         {!visible.length ? <p className="empty">{failed ? "No hay alertas confirmadas en la lectura disponible." : "Sin guías para esta selección."}</p> : null}
-        {canAccess(profile.role,"pqrs") && !cases ? <p className="warning">No se pudieron consultar los casos vinculados.</p> : null}
+        {!cases ? <p className="warning">No se pudieron consultar los casos vinculados.</p> : null}
         {pages>1 ? <nav className="carrier-alert-links" aria-label="Páginas de alertas">{page>1 ? <Link href={url(page-1)}>Anterior</Link> : null} Página {page} de {pages} {page<pages ? <Link href={url(page+1)}>Siguiente</Link> : null}</nav> : null}
       </CardContent></Card></>;
 }

@@ -10,7 +10,7 @@ const nouns: [ReportType, RegExp][] = [
   ["relaciones", /\brelaciones? de despacho\b|\brelacion de despacho\b/],
   ["errores", /\b(?:errores?|fallos?|fallas?) de (?:empaque|bodega)\b/],
   ["novedades", /\bnovedad(?:es)?(?: pendientes?)?\b/], ["pqrs", /\b(?:casos? )?pqrs\b/],
-  ["cambios", /\bcambios?(?: de producto)?\b/], ["devueltas", /\b(?:guias? )?devueltas?\b/],
+  ["cambios", /\bcambios?(?: de producto)?\b/], ["devueltas", /(?<!tasa de )(?<!tasa oficial de )\b(?:guias? )?(?:devueltas?|devoluciones)\b/],
   ["entregas", /\b(?:guias? |pedidos? )?(?:entregas|entregad[oa]s?|entregamos|entregaron)\b/],
   ["creadas", /\b(?:guias? )?(?:cread[oa]s?|generad[oa]s?|creamos|generamos)\b/],
   ["despachadas", /\b(?:guias? |pedidos? )?(?:salieron|despachamos|despachad[oa]s?|despacharon)\b/],
@@ -51,4 +51,23 @@ export function simpleReport(question: string, today: string, previous = "") {
   rest = rest.replace(/\b(?:cuant[oa]s?|cuenta|muestra|dime|hubo|hubieron|tuvimos|tenemos|hay|se|las|los|la|el|en|de|del|durante|total|guias|pedidos|registrados|registradas|cual|es|fue|estan|por favor)\b/g," ").trim();
   if (rest) return null;
   return readReportPlan({tipo,desde,hasta,grupo:group?.[1] || "", ciudad,transportadora,estado,motivo:"",ruta:""},today);
+}
+
+export function logybotClarification(question: string) {
+  const text = fold(question);
+  if (/^(?:hola|buenos dias|buenas tardes|buenas noches|buenas|hey)(?: logybot)?$/.test(text)) {
+    return "¡Hola! Puedes preguntarme por una guía, por los despachos de un período o por cómo hacer una gestión en Nómada.";
+  }
+  if (/\b(?:como|donde|pasos para|que significa)\b/.test(text)) {
+    return "¿En qué módulo necesitas ayuda? Por ejemplo, puedes preguntar «¿Cómo registro un retiro en oficina?» o «¿Dónde veo las tareas completadas?».";
+  }
+  const metrics = nouns.filter(([, pattern]) => pattern.test(text));
+  if (metrics.length !== 1) return "Puedo consultar una guía, explicar un procedimiento o buscar un indicador de logística. Indica qué quieres consultar. Por ejemplo, «Entregas de ayer por transportadora».";
+  const metric = metrics[0][0];
+  if (metric === "abiertas") return "Puedo consultar el estado actual de guías en tránsito, reparto, novedad o retiro en oficina. Indica cuál quieres ver.";
+  if (metric === "tasa") return "Para consultar la tasa oficial de devoluciones indica el mes que necesitas. Por ejemplo, «Tasa de devolución de noviembre».";
+  const hasDate = [...text.matchAll(dateWords)].length > 0;
+  const example = metrics[0][1].exec(text)?.[0] ?? "guías";
+  return hasDate ? `Entendí que preguntas por ${example}, pero algún filtro quedó sin identificar. Prueba con una sola métrica, un período y, si aplica, una ciudad o transportadora.`
+    : `¿De qué día o mes quieres consultar ${example}? Por ejemplo, «${example} de ayer».`;
 }

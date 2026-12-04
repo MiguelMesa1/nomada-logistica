@@ -11,6 +11,29 @@ const logisticsTopics = {
 
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
+const procedureTopics = {
+  alertas: /\b(?:alertas?|sin movimiento|entregas? vencidas?|recogidas?)\b/,
+  pqrs: /\b(?:pqrs|radicados?)\b/,
+  errores: /\b(?:errores? de (?:empaque|bodega))\b/,
+  oficina: /\b(?:oficina|retiros?)\b/,
+  tareas: /\b(?:tareas?|tablero de tareas)\b/,
+  mapa: /\b(?:mapa|plano|estantes?|estanterias?)\b/,
+  insumos: /\b(?:insumos?|inventario|existencias)\b/,
+  cambios: /\b(?:cambios?(?: de producto)?)\b/,
+  seguimiento: /\b(?:guias?|rastreo|seguimiento|expediente)\b/,
+  destinos: /\b(?:destinos?|contra ?entrega|recaudo|cobertura)\b/,
+  novedades: /\b(?:novedades?|incidencias?)\b/,
+  devoluciones: /\b(?:devolucion(?:es)?|devueltas?)\b/,
+  guias: /\b(?:despachos?|envios?)\b/,
+} satisfies Partial<Record<Module, RegExp>>;
+
+export function logybotProcedure(question: string) {
+  const text = plain(question);
+  if (!/\b(?:como(?!\s+(?:va|vamos|estamos)\b)|donde|en que (?:parte|modulo)|pasos para|que significa|para que sirve)\b/.test(text)) return null;
+  const matches = (Object.keys(procedureTopics) as (keyof typeof procedureTopics)[]).filter((module) => procedureTopics[module].test(text));
+  return matches.find((module) => module !== "seguimiento") ?? matches[0] ?? null;
+}
+
 export function inferLogisticsTopic(question: string) {
   const text = plain(question);
   const guide = /^\s*(\d{8,20})\s*[?.!]?\s*$/.exec(text)?.[1] ??
@@ -91,14 +114,14 @@ export const logisticsProcedures = {
   alertas: "Guías sin movimiento ordena guías abiertas por días sin actividad en Effi. Se puede abrir el caso PQRS existente o iniciar uno. Administración ajusta el umbral por transportadora.",
   pqrs: "PQRS permite tomar un caso, registrar actuaciones, adjuntar evidencia y consultar su historial.",
   errores: "Errores de empaque muestra fallos de bodega derivados de cambios registrados. Las novedades de transportadora y las devoluciones se consultan por separado.",
-  oficina: "Retiros en oficina permite consultar guías disponibles y gestionar su seguimiento.",
-  tareas: "Las tareas se crean en Pendiente. Usa En curso o Completada para cambiar etapas. Editar y Eliminar respetan la asignación.",
+  oficina: "En Retiros en oficina, filtra los pendientes por guía, destino o transportadora y abre Revisar retiro. Las gestiones tomadas aparecen en Gestiones activas y las cerradas en Finalizadas.",
+  tareas: "Abre Tareas y elige Nueva tarea para registrarla. En Detalle e historial puedes cambiar el estado con Mover. Si la marcas como Completada, queda en la pestaña Completadas con sus notas.",
   mapa: "El mapa permite buscar un producto. Administración puede editar la zona y su lista de productos.",
   insumos: "En Insumos registra el movimiento, la cantidad y el motivo.",
   cambios: "Al guardar un cambio con motivo Error de bodega se crea automáticamente un error de empaque.",
   seguimiento: "Busca el número de guía para abrir su expediente y la línea de tiempo de Effi.",
   destinos: "Busca el municipio. Bogotá es el origen inicial y el origen de Coordinadora. Las tarjetas muestran las guías entregadas sobre las enviadas por transportadora en los últimos tres meses sincronizados de Effi, desde todos los orígenes.",
-  novedades: "Novedades Effi muestra las que están pendientes de solución. Para gestionar tus casos internos usa PQRS.",
+  novedades: "Abre Novedades Effi y selecciona Revisar novedad para tomar la gestión y registrar la solución. Usa Registrar nuevo caso si necesitas crear una novedad manual. Los casos de Novedades se gestionan en ese panel.",
   devoluciones: "Devoluciones muestra el porcentaje oficial del bloque logística de Effi. Selecciona el mes, que se informa con el número de guías Effi y devoluciones.",
   guias: "Tablero de guías separa las guías creadas, despachadas y pendientes. La relación de despacho identifica los documentos empacados que salen de bodega. El tablero usa la relación para salidas nacionales y la fecha de envío para Bogotá y Soacha.",
 } satisfies Partial<Record<Module, string>>;

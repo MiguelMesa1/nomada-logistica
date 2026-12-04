@@ -1,5 +1,5 @@
 import { contactLabel, type ShiftItem, type ShiftNoticeType, type ShiftType } from "./shift";
-import { destinationKey } from "./destination-coverage";
+import { destinationCityKeys, destinationKey } from "./destination-coverage";
 import { cache } from "react";
 import { createHash, randomUUID } from "node:crypto";
 import { demoGuidePage, guideDashboardSql, guidePageRequest, guidePageSql, guideRecipientSearchSql, type GuideModule, type GuidePage } from "./guide-page";
@@ -12,6 +12,7 @@ import {
 } from "./logistics";
 import { warehousePlan, warehouseZoneRecordType, type WarehouseZoneEdit } from "./warehouse-plan";
 import { warehouseLayout } from "./warehouse-layout";
+import { isNoveltyCase, noveltyMarkers } from "./novelty-case";
 
 export type { Evidence } from "./evidence-storage";
 type Audit = { actor: string; action: string; target: string; at: string };
@@ -148,8 +149,7 @@ export async function saveShiftNotice(id: string, actor: LogisticsProfile, type:
 type DeliveryGuide = Pick<Guide, "active" | "city" | "shipped" | "carrier" | "state" | "final">;
 
 export async function syncedDeliveryGuides(city: string, from: string, to: string): Promise<DeliveryGuide[]> {
-  const key = destinationKey(city);
-  const keys = ["bogota", "bogota dc", "bogota d c"].includes(key) ? ["bogota", "bogota dc", "bogota d c"] : [key];
+  const keys = destinationCityKeys(city);
   if (demo) return fixture().guides.filter((g) => keys.includes(destinationKey(g.city)) && g.hasGuideNumber !== false && g.shipped >= from && g.shipped <= to);
   const { rows } = await database().query<DeliveryGuide>(`
     select true as active, payload->>'city' as city, payload->>'shipped' as shipped,
@@ -162,18 +162,20 @@ export async function syncedDeliveryGuides(city: string, from: string, to: strin
   return rows;
 }
 
-export async function logisticsRecords(types: string[], { assigned, guideRefs, recordId, allTasks }: {
-  assigned?: string; guideRefs?: string[]; recordId?: string; allTasks?: boolean;
+export async function logisticsRecords(types: string[], { assigned, guideRefs, recordId, allTasks, excludeNovelty }: {
+  assigned?: string; guideRefs?: string[]; recordId?: string; allTasks?: boolean; excludeNovelty?: boolean;
 } = {}) {
   if (!types.length) return [];
   const storedTypes = types.map(workRecordStorageType);
   const records = demo ? fixture().records.filter((entry) => storedTypes.includes(entry.type) &&
+    (!excludeNovelty || !isNoveltyCase(entry)) &&
     (!assigned || entry.type !== "tareas" || entry.assigned === assigned || isTeamTask(entry)) &&
     (!guideRefs || guideRefs.includes(entry.guide)) && (!recordId || entry.id === recordId || entry.type.startsWith("event:") && entry.title === recordId)) : (await database().query<WorkRecordRow>(selectRecords + `
       where r.type=any($1::text[]) and ($2='' or r.type<>'tareas' or r.assigned=$2 or (r.review in ('','Bodega') and r.assigned=any($6::text[])))
       and ($3::text[] is null or r.guide=any($3)) and ($4='' or r.id::text=$4 or (starts_with(r.type,'event:') and r.title=$4))
+      and (r.type<>'pqrs' or not exists(select 1 from unnest($7::text[]) as m(marker) where strpos(r.detail,m.marker)>0))
       order by (r.id::text=$4) desc, r.at desc limit $5`, [storedTypes, assigned ?? "", guideRefs ?? null, recordId ?? "",
-    allTasks && storedTypes.length === 1 && storedTypes[0] === "tareas" ? null : 250, taskAssignees])).rows;
+    allTasks && storedTypes.length === 1 && storedTypes[0] === "tareas" ? null : 250, taskAssignees, excludeNovelty ? noveltyMarkers : []])).rows;
   return records.map(workRecordFromRow);
 }
 
@@ -181,11 +183,26 @@ export async function reportWorkStates(type: "pqrs" | "errores" | "cambios", fro
   const stored = workRecordStorageType(type);
   if (demo) return fixture().records.filter((r) => {
     const date = bogotaDate(new Date(r.at));
-    return r.type === stored && date >= from && date <= to;
+    return r.type === stored && !isNoveltyCase(r) && date >= from && date <= to;
   }).map((r) => ({ estado: r.state }));
   return (await database().query<{ estado: string }>(
-    "select state as estado from logistica.records where type=$1 and at >= ($2::date::timestamp at time zone 'America/Bogota') and at < (($3::date+1)::timestamp at time zone 'America/Bogota')",
-    [stored, from, to])).rows;
+    `select state as estado from logistica.records where type=$1 and at >= ($2::date::timestamp at time zone 'America/Bogota')
+     and at < (($3::date+1)::timestamp at time zone 'America/Bogota') and
+     not exists(select 1 from unnest($4::text[]) as m(marker) where strpos(detail,m.marker)>0)`,
+    [stored, from, to, type === "pqrs" ? noveltyMarkers : []])).rows;
+}
+
+export async function logisticsAlertCases(refs: string[], title: string) {
+  if (!refs.length) return [];
+  const unique = [...new Set(refs.filter(Boolean))];
+  if (demo) {
+    const keys = new Set(unique);
+    return fixture().records.filter((record) => record.type === "pqrs" && record.title === title && keys.has(record.guide));
+  }
+  const { rows } = await database().query<{ id: string; guide: string; title: string; state: string; at: Date; updated: Date }>(`
+    select id, guide, title, state, at, updated from logistica.records
+    where type='pqrs' and title=$1 and guide=any($2::text[])`, [title, unique]);
+  return rows.map((row) => ({ ...row, at: row.at.toISOString(), updated: row.updated.toISOString() }));
 }
 
 export async function logisticsNoveltyCases(owner: string, markers: readonly string[]) {
@@ -217,6 +234,24 @@ export async function logisticsOfficeCases(owner = "") {
     where r.type='oficina' and r.state not in ('Gestión finalizada','Cerrado')
       and ($1='' or r.assigned=$1) order by r.updated desc, r.id`, [owner]);
   return rows.map((row) => ({ ...workRecordFromRow(row), number: row.number }));
+}
+
+export async function logisticsOfficeGuides() {
+  if (demo) return fixture().guides.filter((guide) => guide.active && guide.state === "9");
+  const { rows } = await database().query<{ payload: Guide }>(`select payload from logistica.guides
+    where payload->'active'='true'::jsonb and payload->>'state'='9' order by payload->>'created' desc, id`);
+  return rows.map(({ payload }) => payload);
+}
+
+export async function logisticsOfficeAssignments(guideRefs: string[]) {
+  if (!guideRefs.length) return [];
+  if (demo) {
+    const refs = new Set(guideRefs);
+    return fixture().records.filter((record) => record.type === "oficina" && refs.has(record.guide));
+  }
+  return (await database().query<Pick<WorkRecord, "guide" | "title" | "state" | "assigned">>(`select distinct on (guide) guide, title, state, assigned
+    from logistica.records where type='oficina' and guide=any($1::text[])
+    order by guide, (assigned <> '') desc, at desc`, [[...new Set(guideRefs)]])).rows;
 }
 
 export async function logisticsFinishedCases(type: "oficina" | "pqrs", page: number, search: string, markers: readonly string[] = []) {
@@ -356,18 +391,18 @@ export const logisticsSources = cache(async () => {
   return { effi: source("effi"), masterSource: source("master"), master: sources.rows.find((row) => row.id === "master")?.payload ?? null };
 });
 
-export async function logisticsData(types: string[], options: { guides?: boolean; recentGuides?: boolean; recordGuides?: boolean; stock?: boolean; assigned?: string; guideRefs?: string[]; focus?: string; taskBoard?: boolean; homeSummary?: boolean } = {}): Promise<LogisticsData> {
+export async function logisticsData(types: string[], options: { guides?: boolean; recentGuides?: boolean; recordGuides?: boolean; stock?: boolean; assigned?: string; guideRefs?: string[]; focus?: string; taskBoard?: boolean; homeSummary?: boolean; excludeNovelty?: boolean } = {}): Promise<LogisticsData> {
   const readRecords = async () => {
     if (options.homeSummary) {
       const groups = await Promise.all(types.map((type) =>
-        logisticsRecords([type], { assigned: options.assigned, allTasks: type === "tareas" })));
+        logisticsRecords([type], { assigned: options.assigned, allTasks: type === "tareas", excludeNovelty: options.excludeNovelty })));
       return groups.flat();
     }
     // Keep case entries available even when their histories contain many notes.
     const separateHistory = types.length === 2 && ["pqrs", "oficina"].includes(types[0]) && types[1] === "event:" + types[0];
     const [recent, focused, primary] = await Promise.all([
       logisticsRecords(options.taskBoard ? ["event:tareas"] : separateHistory ? [types[1]] : types, options),
-      options.focus ? logisticsRecords(types, { ...options, recordId: options.focus }) : [],
+      options.focus ? logisticsRecords(types, { ...options, excludeNovelty: false, recordId: options.focus }) : [],
       options.taskBoard ? logisticsRecords(["tareas"], { assigned: options.assigned, allTasks: true })
         : separateHistory ? logisticsRecords([types[0]], options) : [],
     ]);
@@ -646,13 +681,13 @@ export async function saveWarehouseZone(id: string, name: string, products: stri
 }
 
 export async function logisticsWarehousePlan() {
-  const edits = demo
+  const [zones, edits] = await Promise.all([warehouseLayout(), demo
     ? fixture().records.filter(({ type }) => type === warehouseZoneRecordType)
       .map(({ assigned, title, detail }) => ({ id: assigned, name: title, products: detail }))
     : (await database().query<WarehouseZoneEdit>(
       "select assigned as id,title as name,detail as products from logistica.records where type=$1", [warehouseZoneRecordType],
-    )).rows;
-  return warehousePlan(edits, warehouseLayout());
+    ).then(({ rows }) => rows))]);
+  return warehousePlan(edits, zones);
 }
 
 export async function createStockItem(item: StockItem, actor: LogisticsProfile) {

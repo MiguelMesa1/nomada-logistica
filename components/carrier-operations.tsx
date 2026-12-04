@@ -4,7 +4,8 @@ import { carrierName, defaultIdleDays, idleAlert, maxIdleDays } from "@/lib/carr
 import { idleLimits, monitoredGuides } from "@/lib/carrier-settings";
 import { lastCarrierMovement } from "@/lib/effi-insights";
 import { canAccess, guideStatus, type LogisticsProfile } from "@/lib/logistics";
-import { shiftItems } from "@/lib/logistics-store";
+import { logisticsAlertCases, shiftItems } from "@/lib/logistics-store";
+import { alertCaseTitles, indexAlertCases, linkedAlertCase } from "@/lib/alert-cases";
 import { addDays } from "@/lib/format";
 import { demo } from "@/lib/store";
 import { contactLabel } from "@/lib/shift";
@@ -21,7 +22,7 @@ export async function IdleAlertsView({ today, profile, query }: Props & { profil
   const carriers = [...new Set([...guides.map(carrierName), ...limits.keys()])].sort();
   const selected = query.get("transportadora") || "";
   const from = addDays(today, -maxIdleDays);
-  const alerts: Alert[] = [];
+  const detected: Alert[] = [];
   let failed = 0;
   const candidates = guides.filter((g) => (!selected || carrierName(g) === selected) &&
     idleAlert(g, "", from, today, limits.get(carrierName(g)) ?? defaultIdleDays));
@@ -30,9 +31,13 @@ export async function IdleAlertsView({ today, profile, query }: Props & { profil
       const event = demo ? guide.shipped : await lastCarrierMovement(guide.id, from, today).catch(() => null);
       if (event === null) { failed++; return; }
       const alert = idleAlert(guide, event, from, today, limits.get(carrierName(guide)) ?? defaultIdleDays);
-      if (alert) alerts.push(alert);
+      if (alert) detected.push(alert);
     }));
   }
+  const linked = await logisticsAlertCases(detected.flatMap(({ guide }) => [guide.id, guide.number]), alertCaseTitles.actividad)
+    .then((cases) => indexAlertCases(cases, alertCaseTitles.actividad)).catch(() => null);
+  const alerts = detected.filter(({ guide, last, atLeast }) => !linked || !linkedAlertCase(linked, guide,
+    atLeast ? guide.shipped || guide.created.slice(0, 10) : last)?.resolved);
   alerts.sort((a, b) => b.days - a.days || a.guide.id.localeCompare(b.guide.id));
   const pages = Math.max(1, Math.ceil(alerts.length / 25));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(query.get("pagina")) || 1)));
@@ -59,7 +64,7 @@ export async function IdleAlertsView({ today, profile, query }: Props & { profil
       <CardContent>
         {failed ? <p className="warning" role="status">Lectura parcial. Quedaron {failed} guías por verificar. Recarga para reintentar.</p> : null}
         {visible.map(({ guide, days, last, atLeast, threshold }) => {
-          const cases = caseData?.filter(r => r.guide === guide.id || r.guide === guide.number);
+          const cases = caseData?.filter(r => r.title === alertCaseTitles.actividad && (r.guide === guide.id || r.guide === guide.number));
           return <article key={guide.id} className="carrier-alert-row">
             <div><strong>{guide.number}</strong><p className="muted">{carrierName(guide)} · {guide.city} · {guideStatus[guide.state]}</p></div>
             <div><strong>{atLeast ? "Al menos " : ""}{days} días</strong><p className="muted">{atLeast ? "Sin registros desde " : "Última actividad: "}{last} · Umbral {threshold} d</p></div>
@@ -71,14 +76,14 @@ export async function IdleAlertsView({ today, profile, query }: Props & { profil
                 <span>{r.lastNote || r.state}</span>
                 {r.contact ? <small>Próximo contacto · {contactLabel(r.contact)}</small> : null}
               </div>)}
-              {cases && !cases.some(r => r.title === "Guía sin movimiento") ? <form action={openIdleCase}>
+              {cases && !cases.length ? <form action={openIdleCase}>
                 <input type="hidden" name="guide" value={guide.id} /><PendingSubmit variant="outline" label="Abrir caso por falta de movimiento" />
               </form> : null}
             </div>
           </article>;
         })}
         {!visible.length ? <p className="empty">{failed ? "Todavía no hay alertas confirmadas." : "Ninguna guía supera el umbral de revisión para esta selección."}</p> : null}
-        {canAccess(profile.role, "pqrs") && refs.length > 0 && !caseData ? <p className="warning">No se pudieron verificar los casos PQRS vinculados.</p> : null}
+        {!linked || canAccess(profile.role, "pqrs") && refs.length > 0 && !caseData ? <p className="warning">No se pudieron verificar los casos PQRS vinculados.</p> : null}
         {pages > 1 ? <nav className="carrier-alert-links" aria-label="Páginas de alertas">{page > 1 ? <Link href={pageUrl(page - 1)}>Anterior</Link> : null} Página {page} de {pages} {page < pages ? <Link href={pageUrl(page + 1)}>Siguiente</Link> : null}</nav> : null}
       </CardContent>
     </Card>

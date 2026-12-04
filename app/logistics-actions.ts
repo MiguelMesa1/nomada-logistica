@@ -7,13 +7,14 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { authActions } from "@/lib/auth";
 import { readAvatar } from "@/lib/avatars";
-import { destinationCarriers } from "@/lib/destination-coverage";
 import { contactInstant, shiftNoticeUrl } from "@/lib/shift";
 import { isTaskArea } from "@/lib/logistics";
+import { alertCaseTitles, indexAlertCases, linkedAlertCase } from "@/lib/alert-cases";
+import { officeFilterFields } from "@/lib/delivery-alerts";
 import { isLogisticsRole, logisticsRoleCookie, logisticsRoleSelection } from "@/lib/logistics";
 import { carrierName, defaultIdleDays, idleAlert, maxIdleDays } from "@/lib/carrier-metrics";
 import { idleLimits, saveIdleLimit } from "@/lib/carrier-settings";
-import { enabledDestinationCarriers, saveDestinationCarrier, warmDestinationCarrier } from "@/lib/destination-settings";
+import { availableDestinationCarriers, enabledDestinationCarriers, saveDestinationCarrier, warmDestinationCarrier } from "@/lib/destination-settings";
 import { lastCarrierMovement, effiDispatchCacheTag, effiTrackingCacheTag, findEffiTrackingGuide } from "@/lib/effi-insights";
 import { effiPeriod, refreshReturnSnapshot } from "@/lib/effi-return-snapshots";
 import { prepareEvidence } from "@/lib/evidence";
@@ -118,15 +119,16 @@ export async function openIdleCase(form: FormData) {
   ]).catch(() => null);
   if (!readings) redirect(route("alertas", "failed"));
   const [last, limits, records] = readings;
-  const existing = records.find(r => r.title === "Guía sin movimiento" && isOpenManagement("pqrs", r.state));
+  const existing = records.find(r => r.title === alertCaseTitles.actividad && isOpenManagement("pqrs", r.state));
   const caseUrl = (id: string) => route("pqrs") + "&caso=" + id + "#caso-" + id;
   if (existing) redirect(caseUrl(existing.id));
   const alert = idleAlert(guide, last, from, today, limits.get(carrierName(guide)) ?? defaultIdleDays);
-  if (!alert) redirect(route("alertas", "alerta-cambio"));
-  const previous = records.find(r => r.title === "Guía sin movimiento");
+  if (!alert || linkedAlertCase(indexAlertCases(records, alertCaseTitles.actividad), guide,
+    alert.atLeast ? guide.shipped || guide.created.slice(0, 10) : alert.last)?.resolved) redirect(route("alertas", "alerta-cambio"));
+  const previous = records.find(r => r.title === alertCaseTitles.actividad);
   const id = stableWorkId("sin movimiento", key, previous?.id || "");
   const at = new Date().toISOString();
-  await saveRecord({ id, type: "pqrs", guide: key, title: "Guía sin movimiento", state: "Abierto", assigned: actor.id,
+  await saveRecord({ id, type: "pqrs", guide: key, title: alertCaseTitles.actividad, state: "Abierto", assigned: actor.id,
     detail: [guide.number, carrierName(guide), guide.city, (alert.atLeast ? "Al menos " : "") + alert.days + " días sin movimiento al " + today].join(" · "),
     due: "", priority: "Alta", review: "", value: 0, author: actor.name, at, updated: at }, actor);
   redirect(caseUrl(id));
@@ -172,7 +174,7 @@ export async function toggleDestinationCarrier(form: FormData) {
   if (actor.role !== "administrador") redirect(route("inicio", "permiso"));
   const carrier = field(form, "carrier");
   const setting = field(form, "enabled");
-  if (!destinationCarriers().includes(carrier) || !["yes", "no"].includes(setting)) redirect(route("destinos", "invalido"));
+  if (!["yes", "no"].includes(setting) || !(await availableDestinationCarriers()).includes(carrier)) redirect(route("destinos", "invalido"));
   const enabled = setting === "yes";
   const saved = await (async () => {
     if (enabled) await warmDestinationCarrier(carrier);
@@ -247,12 +249,14 @@ export async function createWorkRecord(form: FormData) {
   const guide = field(form, "guide");
   const title = field(form, "title");
   const novelty = type === "pqrs" ? field(form, "effiNovelty") : "";
+  if (novelty) redirect(route("novedades") + "&nuevaNovedad=1#detalle-novedad");
+  const alert = field(form, "alerta");
+  const alertTitle = type === "pqrs" && (alert === "vencidas" || alert === "recogidas") ? alertCaseTitles[alert] : "";
   const errorRoute = (notice: string) => {
     if (type === "tareas") return route(type, notice) + "&nuevo=1#nueva-tarea";
     if (type === "oficina") return route(type, notice) + "&" + new URLSearchParams({ vista: "gestiones", nuevo: "1", guia: guide.slice(0, 100),
       envio: field(form, "shipped").slice(0, 10), retiro: field(form, "retiro").slice(0, 100) }) + "#registrar-oficina";
-    if (novelty) return route(type, notice) + "&" + new URLSearchParams({ nuevo: "1", guia: guide.slice(0, 100),
-      novedad: novelty.slice(0, 120), titulo: title.slice(0, 120) }) + "#nuevo-caso";
+    if (alertTitle) return route(type, notice) + "&" + new URLSearchParams({ nuevo: "1", guia: guide.slice(0, 100), alerta: alert }) + "#nuevo-caso";
     return route(type, notice) + (type === "pqrs" || type === "cambios" ? "&nuevo=1" : "");
   };
   if (type === "errores") redirect(errorRoute("error-desde-cambios"));
@@ -273,7 +277,7 @@ export async function createWorkRecord(form: FormData) {
   const priority = field(form, "priority");
   const review = type === "tareas" ? actor.role === "administrador" ? field(form, "area") || "Bodega" : "Bodega" : field(form, "review");
   const requestedAssignee = field(form, "assigned");
-  const assigned = type === "oficina" || novelty || actor.role === "bodega" && type === "tareas" && !isNamedTaskAssignee(requestedAssignee)
+  const assigned = type === "oficina" || alertTitle || actor.role === "bodega" && type === "tareas" && !isNamedTaskAssignee(requestedAssignee)
     ? actor.id : requestedAssignee;
   const state = field(form, "state") || allStates[type][0];
   if (type === "destinos" && !(await enabledDestinationCarriers()).includes(detail)) redirect(errorRoute("transportadora-no-disponible"));
@@ -281,7 +285,7 @@ export async function createWorkRecord(form: FormData) {
   if (!title || title.length > 130 || detail.length > 2400 || guide.length > 100 || review.length > 120 || assigned.length > 100 ||
     (due && !validDate(due)) || !allStates[type].includes(state) ||
     (priority && !workPriorities.some((option) => option === priority)) ||
-    ((type === "oficina" || novelty) && !guide) ||
+    ((type === "oficina" || alertTitle) && !guide) ||
     (type === "destinos" && (!due || !review || !detail))) redirect(errorRoute("invalido"));
   if (type === "tareas" && (!isTaskArea(review) || actor.role !== "bodega" && !isNamedTaskAssignee(assigned))) {
     redirect(errorRoute("invalido"));
@@ -294,13 +298,16 @@ export async function createWorkRecord(form: FormData) {
     if (!evidence) redirect(errorRoute("archivo"));
   }
   const now = new Date().toISOString();
-  const id = novelty ? stableWorkId("novedad Effi", guide, novelty) : randomUUID();
-  const record: WorkRecord = { id, type, title, state, guide, detail, due, priority, review, assigned, author: actor.name, at: now, updated: now, value: 0 };
+  const existingAlerts = alertTitle ? await logisticsRecords(["pqrs"], { guideRefs: [guide] }) : [];
+  const previousAlert = existingAlerts.find((record) => record.title === alertTitle);
+  if (previousAlert && isOpenManagement("pqrs", previousAlert.state)) redirect(route("pqrs") + "&caso=" + previousAlert.id + "#caso-" + previousAlert.id);
+  const id = alertTitle ? stableWorkId(alertTitle, guide, previousAlert?.id ?? "") : randomUUID();
+  const record: WorkRecord = { id, type, title: alertTitle || title, state, guide, detail, due, priority, review, assigned, author: actor.name, at: now, updated: now, value: 0 };
   await saveRecord(record, actor, evidence, changeReason);
   if (type === "tareas") redirect(route(type, "guardado") + "&tarea=" + id + "#tarea-" + id);
   if (type === "oficina") redirect("/?" + new URLSearchParams({ modulo: "oficina",
     vistaOficina: isOpenManagement("oficina", state) ? "mias" : "finalizadas", retiro: guide, gestion: id, aviso: "guardado" }) + "#detalle-oficina");
-  if (novelty) redirect(route(type, "guardado") + "&caso=" + record.id + "#caso-" + record.id);
+  if (alertTitle) redirect(route(type, "guardado") + "&caso=" + record.id + "#caso-" + record.id);
   redirect(route(type, changeReason === warehouseErrorReason ? "cambio-error-guardado" : "guardado"));
 }
 
@@ -329,7 +336,10 @@ export async function updateWorkRecord(form: FormData) {
     redirect(type === "pqrs" ? pqrsUrl("invalido") : route(type, "invalido") + (type === "oficina" ? "&vista=gestiones" : ""));
   }
   const saved = await changeRecord(id, type, state, note, actor, undefined, managementSubmission(form, actor.id), contact);
-  if (type === "pqrs") redirect(pqrsUrl(saved ? "guardado" : "invalido"));
+  if (type === "pqrs") {
+    if (saved) revalidatePath("/");
+    redirect(pqrsUrl(saved ? "guardado" : "invalido"));
+  }
   if (type === "tareas") redirect(route(type, saved ? taskNote ? "tarea-nota" : "tarea-movida" : "tarea-no-disponible") + "&tarea=" + id + "#tarea-" + id);
   if (type === "oficina") {
     if (saved && !isOpenManagement("oficina", state)) redirect(route(type, "guardado") + "&vistaOficina=finalizadas#mis-casos-oficina");
@@ -397,6 +407,10 @@ export async function addOfficeObservation(form: FormData) {
     if (uuid.test(id)) query.set("gestion", id);
     if ((mine || closed) && search && (!closed || wasClosed)) query.set("buscarCaso", search);
     if (!mine && /^\d{1,4}$/.test(page)) query.set("paginaOficina", page);
+    if (!mine && !closed) for (const key of officeFilterFields) {
+      const value = field(form, key).slice(0, 120);
+      if (value) query.set(key, value);
+    }
     return "/?" + query + "#detalle-oficina";
   };
   const taking = field(form, "tomar") === "1";
@@ -556,7 +570,7 @@ export async function updateWarehouseZone(form: FormData) {
   const actor = await requireModule("mapa");
   if (actor.role !== "administrador") redirect(route("inicio", "permiso"));
   const id = field(form, "zone");
-  if (!warehouseLayout().some((zone) => zone.id === id)) redirect(route("mapa", "invalido"));
+  if (!(await warehouseLayout()).some((zone) => zone.id === id)) redirect(route("mapa", "invalido"));
   const destination = (notice: string) => route("mapa", notice) + "&zona=" + encodeURIComponent(id) + "#plano-bodega";
   const name = field(form, "name");
   const products = field(form, "products");

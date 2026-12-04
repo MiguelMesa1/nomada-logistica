@@ -2,6 +2,8 @@ import { effiNovelties } from "./effi-insights";
 import { logisticsGuidePage, logisticsRecipientRefs } from "./logistics-store";
 import { matchesCaseSearch, type WorkRecord } from "./logistics";
 import { demo } from "./store";
+import { noveltySourceLabel } from "./novelty-case";
+export { isNoveltyCase, manualNoveltyMarker, noveltyMarkers, noveltySourceLabel } from "./novelty-case";
 
 export async function reportedNovelties(today: string, page: number) {
   if (!demo) {
@@ -27,11 +29,6 @@ export async function searchReportedNovelties(today: string, page: number, searc
   return { ...first, total: hits.length, pages: Math.max(1, Math.ceil(hits.length / 15)),
     rows: hits.slice((page - 1) * 15, page * 15), limited: first.pages > limit };
 }
-
-export const noveltySourceLabel = "Novedad Effi: ";
-export const manualNoveltyMarker = "Registro manual desde Novedades";
-export const noveltyMarkers = [noveltySourceLabel, manualNoveltyMarker];
-export const isNoveltyCase = (record: Pick<WorkRecord, "type" | "detail">) => record.type === "pqrs" && noveltyMarkers.some((marker) => record.detail.includes(marker));
 
 export function linkedNoveltyCases(records: WorkRecord[]) {
   const byReport = new Map<string, WorkRecord>();

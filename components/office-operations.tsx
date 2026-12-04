@@ -8,9 +8,10 @@ import { ManagedRecordDelete } from "@/components/managed-record-delete";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { effiOfficeGuide, effiOfficePickups, waitingOfficeGuides } from "@/lib/effi-insights";
-import { logisticsData, logisticsFinishedCases, logisticsGuideById, logisticsGuidePage, logisticsOfficeCases, logisticsRecords } from "@/lib/logistics-store";
-import { calendarDays } from "@/lib/delivery-alerts";
+import { logisticsData, logisticsFinishedCases, logisticsGuideById, logisticsGuidePage, logisticsOfficeAssignments, logisticsOfficeCases, logisticsOfficeGuides, logisticsRecords } from "@/lib/logistics-store";
+import { calendarDays, matchesOfficeDays, officeFilterFields } from "@/lib/delivery-alerts";
 import { officeEntryDate } from "@/lib/office-age";
+import { carrierName } from "@/lib/carrier-metrics";
 import { bogotaDate, number } from "@/lib/format";
 import { demo } from "@/lib/store";
 import { isOpenManagement, matchesCaseSearch, officeStage, type Guide, type LogisticsProfile } from "@/lib/logistics";
@@ -24,6 +25,10 @@ const activeOfficeRoute = officeRoute + "&vistaOficina=activas";
 
 async function OfficeAge({ guide, today }: { guide: Guide; today: string }) {
   const entry = await officeEntryDate(guide, today).catch(() => null);
+  return <OfficeAgeLabel entry={entry} today={today} />;
+}
+
+function OfficeAgeLabel({ entry, today }: { entry: string | null; today: string }) {
   if (!entry) return <small>Ingreso en oficina sin confirmar</small>;
   const days = calendarDays(entry,today);
   return <strong>{days === 0 ? "Ingresó hoy" : days + (days === 1 ? " día en oficina" : " días en oficina")} · {entry}</strong>;
@@ -107,37 +112,86 @@ export async function OfficeReports({ today, query, syncAt, profile, users, inSh
   if (!inShift && ["activas", "mias", "finalizadas"].includes(query.get("vistaOficina") ?? "")) return <MyOfficeCases today={today} query={query} profile={profile} names={names} />;
   const request = Number(query.get("paginaOficina"));
   const requestedPage = Number.isInteger(request) && request >= 1 && request <= 1000 ? request : 1;
-  const live = demo ? null : await effiOfficePickups(today, requestedPage).catch(() => null);
-  const data = live ?? await logisticsGuidePage("guias", today, new URLSearchParams({ estadoGuia: "9", pagina: String(requestedPage) }));
-  const page = live ? requestedPage : data.page;
-  const refs = [...new Set(data.rows.flatMap(({ id, number: guide }) => [id, guide]))];
-  const logs = refs.length ? await logisticsRecords(["oficina"], { guideRefs: refs }) : [];
+  const filters = new URLSearchParams();
+  for (const field of officeFilterFields) {
+    const value = inShift ? "" : query.get(field)?.trim();
+    if (value) filters.set(field, value);
+  }
+  const guideSearch = filters.get("guiaOficina") ?? "";
+  const citySearch = filters.get("destinoOficina") ?? "";
+  const carrierSearch = filters.get("transportadoraOficina") ?? "";
+  const minDays = filters.get("diasMinOficina") ?? "";
+  const maxDays = filters.get("diasMaxOficina") ?? "";
+  const invalidDays = [minDays, maxDays].some((value) => value && !/^\d{1,5}$/.test(value)) ||
+    Boolean(minDays && maxDays && Number(minDays) > Number(maxDays));
+  const byDays = Boolean(minDays || maxDays);
+  const filtered = filters.size > 0;
+  const live = demo ? null : await (filtered ? waitingOfficeGuides(today) : effiOfficePickups(today, requestedPage)).catch(() => null);
+  const paged = filtered ? null : (Array.isArray(live) ? null : live) ??
+    await logisticsGuidePage("guias", today, new URLSearchParams({ estadoGuia: "9", pagina: String(requestedPage) }));
+  const matches = paged?.rows ?? (Array.isArray(live) ? live : await logisticsOfficeGuides()).filter((guide) =>
+    matchesCaseSearch(guideSearch, guide.number, guide.reference) && matchesCaseSearch(citySearch, guide.city) &&
+    matchesCaseSearch(carrierSearch, carrierName(guide)));
+  const logs = await logisticsOfficeAssignments(matches.flatMap(({ id, number }) => [id, number].filter(Boolean)));
   const byGuide = new Map<string, typeof logs[number]>();
   for (const record of logs) {
     if (!byGuide.has(record.guide) || !byGuide.get(record.guide)?.assigned && record.assigned) byGuide.set(record.guide, record);
   }
-  const listLink = officeRoute + (page > 1 ? "&paginaOficina=" + page : "");
-  const viewed = inShift && query.get("avisos") === "vistos";
-  const pageLink = (pageNumber: number) => (inShift ? shiftNoticeUrl("oficina", viewed, pageNumber) : officeRoute + "&paginaOficina=" + pageNumber) + "#reportados-oficina";
-  const reference = query.get("retiro") ?? "";
-  const known = data.rows.find((guide) => guide.id === reference || guide.number === reference);
-  const pending = data.rows.filter(({ id, number }) => [byGuide.get(id), byGuide.get(number)].every((work) => !work || !work.assigned && isOpenManagement("oficina", work.state)))
+  function officePage(pageNumber: number) {
+    const context = new URLSearchParams(filters);
+    if (pageNumber > 1) context.set("paginaOficina", String(pageNumber));
+    return officeRoute + (context.size ? "&" + context : "");
+  }
+  const pending = matches.filter(({ id, number }) => [byGuide.get(id), byGuide.get(number)].every((work) => !work || !work.assigned && isOpenManagement("oficina", work.state)))
     .map((guide) => ({ guide, work: byGuide.get(guide.id) ?? byGuide.get(guide.number), notice: guide.id + ":" + (guide.officeSince || guide.shipped) }));
-  const seen = inShift ? await seenShiftNotices(profile.id, "oficina", pending.map(({ notice }) => notice)) : new Set<string>();
-  const candidates = inShift ? pending.filter(({ notice }) => seen.has(notice) === viewed) : pending;
+  const entryDates = new Map<string, string | null>();
+  let historyUnavailable = 0;
+  if (byDays && !invalidDays) {
+    for (let start = 0; start < pending.length; start += 8) {
+      await Promise.all(pending.slice(start, start + 8).map(async ({ guide }) => {
+        const entry = await officeEntryDate(guide, today).catch(() => null);
+        if (!entry) historyUnavailable++;
+        entryDates.set(guide.id, entry);
+      }));
+    }
+  }
+  const matchingAge = !byDays ? pending : invalidDays ? [] : pending.filter(({ guide }) =>
+    matchesOfficeDays(entryDates.get(guide.id) ?? null, today, minDays ? Number(minDays) : null, maxDays ? Number(maxDays) : null));
+  const pages = paged?.pages ?? Math.max(1, Math.ceil(matchingAge.length / 20));
+  const page = paged?.page ?? Math.min(requestedPage, pages);
+  const visible = filtered ? matchingAge.slice((page - 1) * 20, page * 20) : matchingAge;
+  const listLink = officePage(page);
+  const viewed = inShift && query.get("avisos") === "vistos";
+  const pageLink = (pageNumber: number) => (inShift ? shiftNoticeUrl("oficina", viewed, pageNumber) : officePage(pageNumber)) + "#reportados-oficina";
+  const reference = query.get("retiro") ?? "";
+  const known = matches.find((guide) => guide.id === reference || guide.number === reference);
+  const seen = inShift ? await seenShiftNotices(profile.id, "oficina", visible.map(({ notice }) => notice)) : new Set<string>();
+  const candidates = inShift ? visible.filter(({ notice }) => seen.has(notice) === viewed) : visible;
   const syncTime = syncAt ? new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" }).format(new Date(syncAt)) : "";
   return <div className={"office-workspace" + (reference ? " has-office-panel" : "")}><Card id="reportados-oficina" className="operation-panel">
     <CardHeader><div><CardTitle>Pendientes de retiro en oficina</CardTitle><CardDescription>{live ? "Reportados por Effi" : demo ? "Datos de demostración" : syncTime ? "Último corte sincronizado · " + syncTime : "Consulta de Effi no disponible"}</CardDescription></div>
       <span className="tag operation-total">{number(candidates.length)} {viewed ? "vistos" : "por tomar"} en esta página</span></CardHeader>
     <CardContent>
-      {!inShift ? <p className="muted operation-note">Retiros sin responsable. Cada guía muestra cuántos días lleva en oficina cuando Effi informa la fecha de ingreso.</p> : null}
+      {!inShift ? <form key={filters.toString()} action="/#reportados-oficina" className="filters">
+        <input type="hidden" name="modulo" value="oficina" />
+        <label>Guía o referencia<input name="guiaOficina" defaultValue={guideSearch} maxLength={120} /></label>
+        <label>Destino<input name="destinoOficina" defaultValue={citySearch} maxLength={120} /></label>
+        <label>Transportadora<input name="transportadoraOficina" defaultValue={carrierSearch} maxLength={120} /></label>
+        <label>Mínimo de días en oficina<input type="number" name="diasMinOficina" min={0} max={99999} defaultValue={minDays} /></label>
+        <label>Máximo de días en oficina<input type="number" name="diasMaxOficina" min={0} max={99999} defaultValue={maxDays} /></label>
+        <Button type="submit" variant="outline">Filtrar</Button>
+        {filtered ? <Link className="text-link" href={officeRoute + "#reportados-oficina"}>Limpiar filtros</Link> : null}
+      </form> : null}
+      {invalidDays ? <p className="warning" role="status">Escribe días enteros a partir de 0 y un máximo igual o mayor al mínimo.</p> : null}
+      {historyUnavailable ? <p className="muted operation-note">Sin fecha de ingreso confirmada para {number(historyUnavailable)} {historyUnavailable === 1 ? "guía" : "guías"}.</p> : null}
       {!live && !demo ? <p className="muted operation-note">Effi no respondió. Se muestran las guías disponibles en el último corte.</p> : null}
       {inShift ? <ShiftNoticeTabs type="oficina" seen={viewed} /> : null}
       {candidates.length ? <ul className="operation-list case-queue-list">{candidates.map(({ guide, work, notice }) => {
         const details = listLink + "&retiro=" + encodeURIComponent(guide.id) + "#detalle-oficina";
         return <li key={guide.id} className="office-report" data-selected={known?.id === guide.id}>
           <div className="operation-identity"><span className="case-guide">Guía {guide.number}</span><strong>{work?.title || "Retiro en oficina"}</strong><small>{[guide.city, guide.carrier].filter(Boolean).join(" · ")}</small>
-            {live || demo ? <Suspense fallback={<small>Consultando ingreso…</small>}><OfficeAge guide={guide} today={today}/></Suspense> : <small>Ingreso sin confirmar en el corte guardado</small>}
+            {byDays ? <OfficeAgeLabel entry={entryDates.get(guide.id) ?? null} today={today} /> : live || demo
+              ? <Suspense fallback={<small>Consultando ingreso…</small>}><OfficeAge guide={guide} today={today} /></Suspense> : <small>Ingreso sin confirmar en el corte guardado</small>}
             {guide.shipped ? <small>Envío <time dateTime={guide.shipped}>{guide.shipped.split("-").reverse().join("/")}</time></small> : null}</div>
           <div className="management-row-status"><CaseStatus type="oficina" state={work?.state} /><small>Sin asignar</small></div>
           <div className="operation-actions">
@@ -146,21 +200,21 @@ export async function OfficeReports({ today, query, syncAt, profile, users, inSh
           </div>
         </li>;
       })}</ul> : <p className="empty">{viewed ? "No hay retiros marcados como vistos en esta página." : "No hay retiros por tomar en esta página."}</p>}
-      {page > 1 || page < data.pages ? <div className="log-links operation-pagination">
+      {page > 1 || page < pages ? <div className="log-links operation-pagination">
         {page > 1 ? <Link className="button button-outline" href={pageLink(page - 1)} prefetch={false}>Anterior</Link> : null}
-        {page < Math.min(data.pages, 1000) ? <Link className="button button-outline" href={pageLink(page + 1)} prefetch={false}>Siguiente</Link> : null}
+        {page < Math.min(pages, 1000) ? <Link className="button button-outline" href={pageLink(page + 1)} prefetch={false}>Siguiente</Link> : null}
       </div> : null}
     </CardContent>
   </Card>
   {reference ? <Suspense key={reference} fallback={<p className="muted office-panel-loading" id="detalle-oficina" role="status">Consultando el detalle de la guía…</p>}>
-    <OfficeGuidePanel reference={reference} known={known} page={page} close={listLink} recordId={query.get("gestion") ?? undefined}
+      <OfficeGuidePanel reference={reference} known={known} page={page} close={listLink} filters={filters} recordId={query.get("gestion") ?? undefined}
       notice={query.get("aviso")} profile={profile} names={names} />
   </Suspense> : null}</div>;
 }
 
-async function OfficeGuidePanel({ reference, known, page, selected, personal, close, search, recordId, notice, profile, names }: {
+async function OfficeGuidePanel({ reference, known, page, selected, personal, close, search, filters, recordId, notice, profile, names }: {
   reference: string; known?: Guide; page?: number; selected?: Awaited<ReturnType<typeof logisticsOfficeCases>>[number]; personal?: boolean;
-  close: string; search?: string; recordId?: string; notice: string | null; profile: LogisticsProfile; names: Map<string, string>;
+  close: string; search?: string; filters?: URLSearchParams; recordId?: string; notice: string | null; profile: LogisticsProfile; names: Map<string, string>;
 }) {
   const [remote, snapshot, selectedEvents] = await Promise.all([
     demo || selected && !reference.includes(":") ? null : effiOfficeGuide(reference).catch(() => null),
@@ -187,7 +241,8 @@ async function OfficeGuidePanel({ reference, known, page, selected, personal, cl
     {management ? <input type="hidden" name="gestion" value={management.id} /> : null}
     {personal ? <input type="hidden" name="vistaOficina" value={management && !isOpenManagement("oficina", management.state) ? "finalizadas" : "mias"} /> : null}
     {search ? <input type="hidden" name="buscarCaso" value={search} /> : null}
-    {page ? <input type="hidden" name="paginaOficina" value={page} /> : null}</>;
+    {page ? <input type="hidden" name="paginaOficina" value={page} /> : null}
+    {filters ? [...filters].map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />) : null}</>;
   return <aside className="office-side-panel" id="detalle-oficina" aria-labelledby="office-detail-title" tabIndex={-1}>
     <header><div><p>Retiros en oficina</p><h2 id="office-detail-title">{guide || management ? "Guía " + (guide?.number ?? selected?.number ?? reference) : "Detalle de la guía"}</h2></div>
       <Link href={close + (personal ? "#mis-casos-oficina" : "#reportados-oficina")} className="office-panel-close" aria-label="Cerrar detalle" prefetch={false}><X size={20} /></Link></header>

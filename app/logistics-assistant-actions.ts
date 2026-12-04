@@ -3,11 +3,11 @@
 import { redirect } from "next/navigation";
 import { logisticsProfile } from "@/lib/logistics-auth";
 import { canAccess, guideStatus, type Module } from "@/lib/logistics";
-import { inferLogisticsTopic, localDispatchQuestion, logisticsProcedures, logybotReplyFormat, readLogybotAnswer } from "@/lib/logistics-assistant";
+import { inferLogisticsTopic, localDispatchQuestion, logisticsProcedures, logybotProcedure, logybotReplyFormat, readLogybotAnswer } from "@/lib/logistics-assistant";
 import { effiLocalDispatchTotals, effiGuideDetail, effiPeriod, effiGuideHistory, guideIncidentReasons, findEffiTrackingGuide } from "@/lib/effi-insights";
 import { interpretReport } from "@/lib/logybot-interpret";
-import { reportTypes, reportClarification } from "@/lib/logybot-reports";
-import { simpleReport } from "@/lib/logybot-simple-report";
+import { reportTypes } from "@/lib/logybot-reports";
+import { logybotClarification, simpleReport } from "@/lib/logybot-simple-report";
 import { answerReport } from "@/lib/logybot-report-data";
 import { matchesLocalDestination } from "@/lib/effi-local-dispatch";
 import { logisticsData, saveLogybotExchange } from "@/lib/logistics-store";
@@ -85,6 +85,8 @@ export async function askLogisticsAssistant(form: FormData): Promise<Reply> {
       if (details === undefined) return { error: "No se pudo consultar la guía en Effi. Intenta de nuevo." };
       return reply(topic.label, details ?? "Effi no encontró la guía " + topic.number + " para esta empresa.");
     }
+    const procedure = logybotProcedure(question);
+    if (procedure) return canAccess(profile.role, procedure) ? reply(topic.label, logisticsProcedures[procedure]) : denied;
     const query = topic.id === "despachosLocales" ? localDispatchQuestion(question, today) : null;
     if (query && !("clarification" in query)) {
       if (!canAccess(profile.role, "guias")) return denied;
@@ -105,16 +107,16 @@ export async function askLogisticsAssistant(form: FormData): Promise<Reply> {
       return reply(topic.label, answer);
     }
     let plan = simpleReport(question, today, previous);
-    if (!plan && !demo && apiKey) plan = await interpretReport(question, previous, today, apiKey);
+    if (!plan && !demo && apiKey) plan = await interpretReport(question, previous, today, apiKey).catch(() => null);
     if (plan && typeof plan === "object") {
       const [module, label] = reportTypes[plan.tipo];
       if (!canAccess(profile.role, module)) return denied;
       return reply(label, await answerReport(plan));
     }
     if (plan === "ajena") return { question, answer: "Solo puedo ayudarte con consultas de logística de Nómada." };
-    if (!plan || plan === "aclarar") return { question, answer: query?.clarification || reportClarification };
+    if (!plan || plan === "aclarar") return { question, answer: query?.clarification || logybotClarification(question) };
     if (!canAccess(profile.role, topic.module)) return denied;
-    if (demo || !apiKey) return { question, answer: reportClarification };
+    if (demo || !apiKey) return { question, answer: logybotClarification(question) };
     const context = Object.entries(logisticsProcedures).filter(([module]) => canAccess(profile.role, module as Module)).map(([, text]) => text);
     const model = await getLogybotModel();
     const response = await fetch("https://api.openai.com/v1/responses", {

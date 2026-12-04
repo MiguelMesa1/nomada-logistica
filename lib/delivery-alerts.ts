@@ -3,6 +3,14 @@ import { addDays, validDate } from "./format.ts";
 export type TrackingEvent = { at: string; state: string; carrierStatus: string };
 export const calendarDays = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000);
 
+export const officeFilterFields = ["guiaOficina", "destinoOficina", "transportadoraOficina", "diasMinOficina", "diasMaxOficina"] as const;
+
+export function matchesOfficeDays(entry: string | null, today: string, min: number | null, max: number | null) {
+  if (!entry || !validDate(entry)) return false;
+  const days = calendarDays(entry, today);
+  return days >= (min ?? 0) && (max === null || days <= max);
+}
+
 export function officeArrival(events: TrackingEvent[]) {
   let entered = "";
   for (const event of [...events].sort((a,b) => a.at.localeCompare(b.at))) {

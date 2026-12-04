@@ -23,11 +23,65 @@ export function destinationKey(value: string) {
   return value.normalize("NFKD").toLocaleLowerCase("es-CO").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+const destinationAliases = [
+  ["Bogotá", "Bogotá D.C.", "Bogotá DC", "Santafé de Bogotá", "Santa Fe de Bogotá"],
+  ["Cali", "Santiago de Cali"],
+  ["Cúcuta", "San José de Cúcuta"],
+  ["Cartagena de Indias", "Cartagena Bolívar"],
+].map(([name, ...aliases]) => ({ name, keys: [name, ...aliases].map(destinationKey) }));
+
+export function destinationCityKeys(value: string) {
+  const key = destinationKey(value);
+  return destinationAliases.find(({ keys }) => keys.includes(key))?.keys ?? [key];
+}
+
+type DestinationSuggestion = { name: string; department: string };
+
+function spellingDistance(input: string, candidate: string) {
+  let earlier: number[] = [];
+  let previous = Array.from({ length: candidate.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= input.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= candidate.length; j++) {
+      const substitution = previous[j - 1] + Number(input[i - 1] !== candidate[j - 1]);
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, substitution);
+      if (i > 1 && j > 1 && input[i - 1] === candidate[j - 2] && input[i - 2] === candidate[j - 1]) {
+        current[j] = Math.min(current[j], earlier[j - 2] + 1);
+      }
+    }
+    earlier = previous;
+    previous = current;
+  }
+  return previous[candidate.length];
+}
+
+function findSimilarDestinations(catalog: DatabaseSync, key: string, sources: number[]) {
+  if (!sources.length || key.length < 4 || key.length > 64) return [];
+  const places = catalog.prepare(`
+    select p.name, p.department, p.search from places p
+    where p.id<>0 and exists (select 1 from routes r where r.destination=p.id and r.source in (${sources.map(() => "?").join(",")}))`
+  ).all(...sources) as (DestinationSuggestion & { search: string })[];
+  const compact = key.replaceAll(" ", "");
+  const maxDistance = compact.length < 7 ? 1 : 2;
+  const matches = new Map<string, DestinationSuggestion & { distance: number }>();
+  for (const { name, department, search } of places) {
+    const candidate = search.replaceAll(" ", "");
+    if (Math.abs(candidate.length - compact.length) > maxDistance) continue;
+    const distance = spellingDistance(compact, candidate);
+    if (distance > maxDistance) continue;
+    const existing = matches.get(search);
+    if (!existing || department.length > existing.department.length) matches.set(search, { name, department, distance });
+  }
+  return [...matches.values()].sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name, "es-CO"))
+    .slice(0, 5).map(({ name, department }) => ({ name, department }));
+}
+
 export function isExcludedCarrier(value: string) {
   return destinationKey(value).split(" ").includes("servientrega");
 }
 
 let catalog: DatabaseSync | undefined;
+let recoveredCatalogPath: string | undefined;
 let sourceCatalog: CoverageSource[] | undefined;
 let regions: { id: number; search: string }[] | undefined;
 const coveragePageSize = 30;
@@ -37,9 +91,25 @@ export const defaultCoverageOrigin = "Bogotá";
 export const defaultDestinationCarriers = ["Coordinadora", "Inter Rapidísimo"] as const;
 
 export function destinationCatalogPath() {
+  if (recoveredCatalogPath) return recoveredCatalogPath;
   const file = path.join(process.cwd(), "data", "destinos.sqlite");
   if (existsSync(file) || process.env.VERCEL_ENV === "production" || process.env.DATABASE_URL || process.env.EFFI_API_KEY) return file;
   return path.join(process.cwd(), "data", "destinos-demo.sql");
+}
+
+export function useRecoveredDestinationCatalog(file: string) {
+  const recovered = new DatabaseSync(file, { readOnly: true });
+  try {
+    recovered.prepare("select id, name, carrier, entries from sources limit 1").get();
+  } catch (error) {
+    recovered.close();
+    throw error;
+  }
+  catalog?.close();
+  catalog = recovered;
+  recoveredCatalogPath = file;
+  sourceCatalog = undefined;
+  regions = undefined;
 }
 
 function openCatalog() {
@@ -70,7 +140,7 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
   const catalog = openCatalog();
   const sources = destinationSources().filter(({ carrier }) => enabled.includes(carrier));
   const carriers = [...new Set(sources.map(({ carrier }) => carrier))].sort((a, b) => a.localeCompare(b, "es-CO"));
-  const input = query.get("buscar")?.trim() ?? "";
+  const input = query.get("buscar")?.trim().slice(0, 120) ?? "";
   const general = query.get("general") === "1" ? "1" : "";
   const origin = general ? "" : query.get("origen")?.trim() ?? (query.has("fuente") ? "" : defaultCoverageOrigin);
   const requestedCarrier = query.get("transportadora") ?? "";
@@ -84,11 +154,13 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
   const selectedPayment = ["si", "no", "pendiente"].includes(payment) ? payment : "";
   const filters = { buscar: search, origen: origin, general, transportadora: carrier, fuente: tab, recaudo: selectedPayment };
   const destination = destinationKey(search);
+  const destinationNames = destinationCityKeys(search);
+  const destinationSearch = destinationAliases.find(({ keys }) => keys.includes(destination))?.name ?? search;
   const originKey = destinationKey(origin);
   const searched = Boolean(destination || (query.has("origen") && originKey) || carrier || tab || selectedPayment || excluded);
   const summary: PaymentSummary[] = [1, -1, 0].map((value) => ({ payment: value, entries: 0, carriers: [] }));
   if (!catalog) return { catalogAvailable: false, sources, carriers, filters, catalogEntries: 0, searched,
-    total: 0, page: 1, pages: 1, summary, carrierResults: [], rows: [] };
+    total: 0, page: 1, pages: 1, summary, carrierResults: [], rows: [], destinationSearch, suggestions: [] as DestinationSuggestion[] };
 
   const catalogEntries = sources.reduce((total, source) => total + source.entries, 0);
   const sourceIds = excluded ? [] : sources
@@ -100,7 +172,10 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
   if (destination) {
     // Prefer the named municipality, including department qualifiers from the workbook.
     const namedPlace = catalog.prepare("select 1 from places where search=? limit 1").get(destination);
-    if (namedPlace) {
+    if (destinationNames.length > 1) {
+      conditions.push(`r.destination in (select id from places where search in (${destinationNames.map(() => "?").join(",")}))`);
+      params.push(...destinationNames);
+    } else if (namedPlace) {
       conditions.push("r.destination in (select id from places where search=? or (search >= ? and search < ?))");
       params.push(destination, destination + " ", destination + "!");
     } else {
@@ -170,6 +245,7 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     return payments.length ? [{ carrier, payments }] : [];
   });
   const total = summary.reduce((sum, item) => sum + (!selectedPayment || item.payment === paymentValue ? item.entries : 0), 0);
+  const suggestions = destination && !total ? findSimilarDestinations(catalog, destination, sourceIds) : [];
   const pages = Math.max(1, Math.ceil(total / coveragePageSize));
   const requested = Number(query.get("pagina"));
   const page = Number.isSafeInteger(requested) && requested > 0 ? Math.min(requested, pages) : 1;
@@ -186,7 +262,7 @@ export function destinationCoverage(query: URLSearchParams, enabled: readonly st
     join attributes a on a.id=r.attributes
     order by ${order}`
   ).all(...rowParams, coveragePageSize, (page - 1) * coveragePageSize) as (Omit<CoverageRow, "fields"> & { fields: string })[];
-  return { catalogAvailable: true, sources, carriers, filters, catalogEntries, searched, total, page, pages, summary, carrierResults,
+  return { catalogAvailable: true, sources, carriers, filters, catalogEntries, searched, total, page, pages, summary, carrierResults, destinationSearch, suggestions,
     rows: entries.map((row): CoverageRow => ({ ...row, ...(row.carrier === "Coordinadora" ? { origin: defaultCoverageOrigin, originDepartment: "" } : {}),
       fields: JSON.parse(row.fields) as Record<string, string> })) };
 }

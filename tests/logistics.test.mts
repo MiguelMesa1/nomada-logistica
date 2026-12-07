@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { logisticsRoleSelection, taskCompletedAt, taskCompletionStaysOnBoard, withActiveLogisticsRole } from "../lib/logistics.ts";
+import { canSyncLogisticsSource, logisticsRoleSelection, taskCompletedAt, taskCompletionStaysOnBoard, withActiveLogisticsRole } from "../lib/logistics.ts";
 import { canAccess, canManageAssignedCase, canManagePackingErrors, guideCounts, guideKey, isOpenManagement, isTaskOverdue, matchesCaseSearch, packingErrorFromChange, warehouseErrorReason, workRecordFromRow, type Guide, type WorkRecord } from "../lib/logistics.ts";
+
+test("PQRS puede actualizar Effi, y Master Key requiere Administración", () => {
+  assert.equal(canSyncLogisticsSource("pqrs", "effi"), true);
+  assert.equal(canSyncLogisticsSource("pqrs", "master"), false);
+  assert.equal(canSyncLogisticsSource("bodega", "effi"), false);
+  assert.equal(canSyncLogisticsSource("recuperacion", "effi"), false);
+  assert.equal(canSyncLogisticsSource("administrador", "effi"), true);
+  assert.equal(canSyncLogisticsSource("administrador", "master"), true);
+});
 
 test("Las notas posteriores no cambian el día en que se completó una tarea", () => {
   const task = { updated: "2026-12-04T16:00:00.000Z" };

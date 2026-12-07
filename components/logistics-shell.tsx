@@ -11,7 +11,7 @@ import { SourceSyncButton } from "@/components/source-sync-button";
 import { ProfileAvatar } from "@/components/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { InstallApp } from "@/components/pwa";
-import { canAccess, labels, roles, sections, type LogisticsProfile, type Module, type Source } from "@/lib/logistics";
+import { canAccess, canSyncLogisticsSource, labels, roles, sections, type LogisticsProfile, type Module, type Source } from "@/lib/logistics";
 import type { SourceId } from "@/lib/logistics-sync";
 import { demo } from "@/lib/store";
 
@@ -85,13 +85,13 @@ function HeaderSource({ id, name, latest, canSync }: { id: SourceId; name: strin
 
 type SourceSnapshot = { effi: Source | null; masterSource: Source | null };
 
-function SourceIndicators({ sources, canSync, compact = false }: { sources: SourceSnapshot; canSync: boolean; compact?: boolean }) {
+function SourceIndicators({ sources, role, compact = false }: { sources: SourceSnapshot; role: LogisticsProfile["role"]; compact?: boolean }) {
   const sourceProblem = !demo && (sources.effi?.error || sources.masterSource?.error);
   const awaitingSource = !demo && (!sources.effi?.at || !sources.masterSource?.at);
   const sourceSummary = sourceProblem ? "Datos desactualizados" : awaitingSource ? "Datos pendientes" : "Fuentes";
   const sourceItems = <>
-    <HeaderSource id="effi" name="Effi" latest={sources.effi} canSync={canSync} />
-    <HeaderSource id="master" name="Master Key" latest={sources.masterSource} canSync={canSync} />
+    <HeaderSource id="effi" name="Effi" latest={sources.effi} canSync={!demo && canSyncLogisticsSource(role, "effi")} />
+    <HeaderSource id="master" name="Master Key" latest={sources.masterSource} canSync={!demo && canSyncLogisticsSource(role, "master")} />
   </>;
   return compact ? <details className="compact-sources">
     <summary className={sourceProblem || awaitingSource ? "source-warning" : undefined}>
@@ -109,7 +109,6 @@ export function LogisticsShell({ profile, current, date, children, sources }: {
   const coverageSearch = searchModule === "destinos";
   const searchLabel = coverageSearch ? "Consultar cobertura" : "Buscar guía";
   const dateLabel = new Intl.DateTimeFormat("es-CO", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(date));
-  const canSync = !demo && canAccess(profile.role, "administracion");
   return <div className="app-shell logistics" data-module={current}>
     <a className="skip" href="#contenido">Saltar al contenido</a>
     <aside className="sidebar">
@@ -128,9 +127,9 @@ export function LogisticsShell({ profile, current, date, children, sources }: {
           <button type="submit" aria-label={searchLabel}><Search size={17} aria-hidden="true" /></button>
         </form>
         <span className="header-date"><CalendarDays size={16} /> {dateLabel}</span>
-        <div className="log-header-sources desktop-sources"><SourceIndicators sources={sources} canSync={canSync} /></div>
+        <div className="log-header-sources desktop-sources"><SourceIndicators sources={sources} role={profile.role} /></div>
         <div className="log-header-actions">
-          <SourceIndicators sources={sources} canSync={canSync} compact />
+          <SourceIndicators sources={sources} role={profile.role} compact />
           <InstallApp />
           {canAccess(profile.role, "novedades") ? <Link className="button button-outline button-icon notification" href="/?modulo=turno&vistaTurno=novedades" aria-label="Ver novedades por atender"><Bell size={18} /></Link> : null}
           <Link className="mobile-avatar" href="/?modulo=perfil" aria-label="Mi perfil" aria-current={current === "perfil" ? "page" : undefined}>

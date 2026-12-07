@@ -8,6 +8,8 @@ import { caseOwner, CaseStatus, ManagementArchiveTools } from "@/components/case
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrackingJourney, type TrackingEvent } from "@/components/tracking-journey";
+import { EffiNoveltyDetails, effiNoveltyDate } from "@/components/effi-novelty-details";
+import { effiNoveltyStates } from "@/lib/effi-novelty";
 import { effiDispatches, effiGuideHistory, effiTrackingOrigin, returnIndicator } from "@/lib/effi-insights";
 import { effiPeriod, effiRange, readReturnSnapshot } from "@/lib/effi-return-snapshots";
 import { boardGuideDeparture, isOpenManagement, labels, matchesCaseSearch, returnReasons, unclassifiedReturn, workflow, type Guide, type LogisticsProfile, type Module, type WorkRecord } from "@/lib/logistics";
@@ -303,24 +305,28 @@ export async function EffiOperations({ kind, today, query, showCases, showTracki
   const personal = view === "mios";
   const closed = view === "finalizadas";
   const managed = personal || closed;
+  const chosenState = query.get("estadoEffi") ?? "";
+  const effiState = !managed && !inShift && Object.hasOwn(effiNoveltyStates, chosenState) ? chosenState : "1";
   const personalSearch = inShift ? "" : query.get("buscarCaso")?.trim().slice(0, 120) ?? "";
   const archivePage = Math.min(10000, Math.max(1, Math.trunc(Number(query.get("paginaFinalizados"))) || 1));
   const names = new Map(users.map(({ id, name }) => [id, name]));
   const selectedId = query.get("novedadCaso");
   const newCase = showCases && query.get("nuevaNovedad") === "1";
   const [data, mine, focused, archive] = await Promise.all([
-    !managed ? (personalSearch ? searchReportedNovelties(today, page, personalSearch) : reportedNovelties(today, page)).catch(() => null) : null,
+    !managed ? (personalSearch ? searchReportedNovelties(today, page, personalSearch, effiState) : reportedNovelties(today, page, effiState)).catch(() => null) : null,
     showCases && personal ? logisticsNoveltyCases(profile.id, noveltyMarkers) : [],
     showCases && selectedId ? logisticsRecords(["pqrs"], { recordId: selectedId }) : [],
     showCases && closed ? logisticsFinishedCases("pqrs", archivePage, personalSearch, noveltyMarkers) : null,
   ]);
-  const refs = [...new Set(data?.rows.map(({ number }) => number).filter(Boolean))];
+  const reportKey = query.get("novedad") ?? "", reportGuide = query.get("novedadGuia") ?? "";
+  const refs = [...new Set([...(data?.rows.map(({ number }) => number) ?? []), ...(!managed && reportKey ? [reportGuide] : [])].filter(Boolean))];
   const cases = showCases && refs.length ? linkedNoveltyCases(await logisticsRecords(["pqrs"], { guideRefs: refs })) : new Map<string, WorkRecord>();
   const ownRecord = newCase ? undefined : focused.find((item) => isNoveltyCase(item) &&
     (!personal || item.assigned === profile.id) && (!managed || isOpenManagement("pqrs", item.state) !== closed));
-  const report = showCases ? data?.rows.find((row) => row.key === query.get("novedad") && row.number === query.get("novedadGuia")) : undefined;
-  const record = ownRecord ?? (report ? cases.get(report.number + ":" + report.key) : undefined);
-  const selected = Boolean(newCase || record || report);
+  const report = showCases ? data?.rows.find((row) => row.key === reportKey && row.number === reportGuide) : undefined;
+  const direct = showCases && !managed && !newCase && reportKey && reportGuide ? { key: reportKey, number: reportGuide } : undefined;
+  const record = ownRecord ?? (direct ? cases.get(direct.number + ":" + direct.key) : undefined);
+  const selected = Boolean(newCase || record || direct);
   const matchingContacts = personal && personalSearch ? await logisticsRecipientRefs(personalSearch, mine.map(({ guide }) => guide)) : new Set<string>();
   const matching = mine.filter((item) => matchingContacts.has(item.guide) || matchesCaseSearch(personalSearch, item.title, item.guide, item.id,
     ...item.detail.split(/\r?\n/).filter((line) => /^(Nombre del cliente|Teléfono):/i.test(line))));
@@ -332,12 +338,14 @@ export async function EffiOperations({ kind, today, query, showCases, showTracki
   }) ?? [];
   const viewed = inShift && query.get("avisos") === "vistos";
   const seen = inShift ? await seenShiftNotices(profile.id, "novedades", pending.map(noticeKey)) : new Set<string>();
-  const reportRows = inShift ? pending.filter((row) => seen.has(noticeKey(row)) === viewed) : pending;
+  const reportRows = inShift ? pending.filter((row) => seen.has(noticeKey(row)) === viewed) : effiState === "1" ? pending : data?.rows ?? [];
   const location = (extra: Record<string, string> = {}, anchor = "effi-consulta") =>
     "/?" + new URLSearchParams({ modulo: "novedades", vistaNovedad: view, paginaEffi: String(page),
-      ...(personalSearch ? { buscarCaso: personalSearch } : {}), ...(closed && archivePage > 1 ? { paginaFinalizados: String(archivePage) } : {}), ...extra }) + "#" + anchor;
+      ...(effiState !== "1" ? { estadoEffi: effiState } : {}), ...(personalSearch ? { buscarCaso: personalSearch } : {}),
+      ...(closed && archivePage > 1 ? { paginaFinalizados: String(archivePage) } : {}), ...extra }) + "#" + anchor;
   const board = <Card id="effi-consulta" className="operation-panel">
-    <CardHeader><div><CardTitle>{closed ? "Novedades finalizadas" : personal ? "Mis casos de Novedades" : viewed ? "Novedades vistas" : "Novedades por tomar"}</CardTitle>
+    <CardHeader><div><CardTitle>{closed ? "Novedades finalizadas" : personal ? "Mis casos de Novedades" :
+      viewed ? "Novedades vistas" : effiState !== "1" ? effiNoveltyStates[effiState] : "Novedades por tomar"}</CardTitle>
       {managed ? <CardDescription>{closed ? "Gestiones finalizadas por el equipo." : "Novedades pendientes asignadas a ti."}</CardDescription>
         : data ? <CardDescription>{dateLabel(data.from)} al {dateLabel(today)} · {number(reportRows.length)} en esta página{demo ? " · Demostración" : ""}</CardDescription> : null}</div>
       {showCases ? <Link className="button button-primary" href={location({ nuevaNovedad: "1" }, "detalle-novedad")} prefetch={false}>Registrar nuevo caso</Link> : null}</CardHeader>
@@ -352,8 +360,11 @@ export async function EffiOperations({ kind, today, query, showCases, showTracki
       {!inShift && !managed ? <form className="novelty-search" action="/#effi-consulta" key={personalSearch}>
         <input name="modulo" type="hidden" value="novedades" />
         <label>Buscar casos Effi<input type="search" name="buscarCaso" placeholder="Guía, teléfono o nombre del cliente" maxLength={120} defaultValue={personalSearch} /></label>
+        <label>Estado en Effi<select name="estadoEffi" defaultValue={effiState}>
+          {Object.entries(effiNoveltyStates).map(([state, label]) => <option key={state} value={state}>{label}</option>)}
+        </select></label>
         <Button type="submit" variant="outline">Buscar</Button>
-        {personalSearch ? <Link className="text-link" href="/?modulo=novedades#effi-consulta">Limpiar búsqueda</Link> : null}
+        {personalSearch ? <Link className="text-link" href={location({ buscarCaso: "", paginaEffi: "1" })}>Limpiar búsqueda</Link> : null}
       </form> : null}
       {data && "limited" in data && data.limited ? <p className="muted">La búsqueda revisó las primeras 12 páginas de reportes de Effi.</p> : null}
       {managed ? <ManagementArchiveTools route={new URLSearchParams({ modulo: "novedades", vistaNovedad: view })}
@@ -374,11 +385,13 @@ export async function EffiOperations({ kind, today, query, showCases, showTracki
         const track = new URLSearchParams({ modulo: "seguimiento", buscar: row.number });
         return <li key={[row.key, row.number, row.at, index].join(":")}>
           <div className="operation-identity"><span className="case-guide">{row.number ? "Guía " + row.number : "Guía no informada"}</span><strong>{row.reason || "Novedad de transportadora"}</strong>
-            {row.at ? <small>Reportada <time>{dateLabel(row.at)} {row.at.slice(11, 16)}</time></small> : null}
+            {row.carrier || row.city ? <small>{[row.carrier, row.city].filter(Boolean).join(" · ")}</small> : null}
+            {row.at ? <small>Reportada <time>{effiNoveltyDate(row.at, false)}</time></small> : null}
+            {row.lastManagement ? <small>Última gestión en Effi <time>{effiNoveltyDate(row.lastManagement)}</time></small> : null}
             {item?.updated ? <small>Última actualización <time dateTime={item.updated}>{consultationTime.format(new Date(item.updated))}</time></small> : null}</div>
-          <div className="management-row-status"><CaseStatus type="pqrs" state={item?.state} /><small>{caseOwner(item, profile.id, names)}</small></div>
+          <div className="management-row-status"><strong>{row.stateLabel}</strong><small>{caseOwner(item, profile.id, names)}</small></div>
           <div className="operation-actions">
-            {row.number && showCases && !inShift ? <QuickNoveltyStatus record={item} row={row} search={personalSearch} page={page} view={view} /> : null}
+            {row.number && showCases && !inShift && effiState === "1" ? <QuickNoveltyStatus record={item} row={row} search={personalSearch} page={page} view={view} /> : null}
             {row.number && showTracking ? <Link className="text-link" href={"/?" + track + "#expediente-guia"} prefetch={false}>Ver seguimiento</Link> : null}
             {row.number && showCases ? <Link className="button button-outline" prefetch={false} aria-current={report === row ? "true" : undefined}
               href={location({ novedad: row.key, novedadGuia: row.number }, "detalle-novedad")}>Revisar novedad</Link> : null}
@@ -394,7 +407,7 @@ export async function EffiOperations({ kind, today, query, showCases, showTracki
   </Card>;
   return selected ? <div className="office-workspace has-office-panel">{board}
     <Suspense key={record?.id ?? report?.key ?? "nuevo"} fallback={<p className="muted office-panel-loading" id="detalle-novedad" role="status">Consultando la gestión…</p>}>
-      <NoveltyManagementPanel report={report} record={record} newCase={newCase} page={report?.sourcePage ?? page} view={view} close={location()}
+      <NoveltyManagementPanel report={report ?? (direct ? { ...direct, reason: "" } : undefined)} record={record} newCase={newCase} page={report?.sourcePage ?? page} view={view} close={location()}
         search={personalSearch} owner={caseOwner(record, profile.id, names)} writable={!record?.assigned || record.assigned === profile.id || profile.role === "administrador"} notice={query.get("aviso")} />
     </Suspense>
   </div> : board;
@@ -404,7 +417,7 @@ function QuickNoveltyStatus({ record, row, search, page, view }: {
   record?: WorkRecord; row?: { key: string; number: string; sourcePage: number }; search: string; page: number; view: string;
 }) {
   return <details className="novelty-quick">
-    <summary>Cambiar estado</summary>
+    <summary>Estado interno</summary>
     <form action={updateNoveltyManagement} className="admin-form">
       <ManagementSubmission /><input type="hidden" name="rapido" value="1" />
       <input type="hidden" name="vistaNovedad" value={view} /><input type="hidden" name="buscarCaso" value={search} />
@@ -417,7 +430,7 @@ function QuickNoveltyStatus({ record, row, search, page, view }: {
         {workflow.pqrs.filter((state) => state !== record?.state).map((state) => <option key={state}>{state}</option>)}
       </select></label>
       <label>Observación<input name="note" maxLength={1200} placeholder="Requerida al resolver o cerrar" /></label>
-      <PendingSubmit label="Guardar estado" variant="outline" />
+      <PendingSubmit label="Guardar estado interno" variant="outline" />
     </form>
   </details>;
 }
@@ -431,6 +444,7 @@ async function NoveltyManagementPanel({ report, record, newCase, page, view, clo
   const entries = record && (original || record.attachment) ? [...events, { ...record, detail: original ?? "" }] : events;
   const [latest, ...earlier] = entries.filter(({ detail, attachment }) => detail || attachment);
   const guide = report?.number ?? record?.guide ?? "";
+  const sourceKey = report?.key || record?.detail.split(/\r?\n/).find((line) => line.startsWith(noveltySourceLabel))?.slice(noveltySourceLabel.length) || "";
   const fields = <>
     {record && !report ? <input type="hidden" name="novedadCaso" value={record.id} /> : null}
     {report ? <><input type="hidden" name="novedad" value={report.key} /><input type="hidden" name="novedadGuia" value={report.number} /></> : null}
@@ -442,8 +456,11 @@ async function NoveltyManagementPanel({ report, record, newCase, page, view, clo
       <Link href={close} className="office-panel-close" aria-label="Cerrar detalle" prefetch={false}><X size={20} aria-hidden="true" /></Link></header>
     <div className="office-panel-body">
       {!newCase ? <><p className="management-report-title">{record?.title ?? report?.reason}</p>
-        <div className="case-panel-status"><CaseStatus type="pqrs" state={record?.state} /><small>{owner}</small></div></> : null}
+        <div className="case-panel-status"><CaseStatus type="pqrs" state={record?.state} /><small>Gestión interna · {owner}</small></div></> : null}
       <ManagementFeedback notice={notice} />
+      {!demo && !newCase && sourceKey ? <Suspense fallback={<p className="muted" role="status">Consultando el reporte y sus soluciones en Effi…</p>}>
+        <EffiNoveltyDetails noveltyKey={sourceKey} guide={guide} writable={writable} />
+      </Suspense> : null}
       {record ? <LatestManagementNote entry={latest} /> : null}
       {!newCase && !record?.assigned ? <form action={updateNoveltyManagement} className="management-take-form">
         {fields}<Button type="submit" name="tomar" value="1">Tomar para mí</Button>

@@ -15,13 +15,13 @@ import { isLogisticsRole, logisticsRoleCookie, logisticsRoleSelection } from "@/
 import { carrierName, defaultIdleDays, idleAlert, maxIdleDays } from "@/lib/carrier-metrics";
 import { idleLimits, saveIdleLimit } from "@/lib/carrier-settings";
 import { availableDestinationCarriers, enabledDestinationCarriers, saveDestinationCarrier, warmDestinationCarrier } from "@/lib/destination-settings";
-import { lastCarrierMovement, effiDispatchCacheTag, effiTrackingCacheTag, findEffiTrackingGuide } from "@/lib/effi-insights";
+import { lastCarrierMovement, effiDispatchCacheTag, effiTrackingCacheTag, effiNoveltyByKey, effiNoveltyCacheTag, findEffiTrackingGuide } from "@/lib/effi-insights";
 import { effiPeriod, refreshReturnSnapshot } from "@/lib/effi-return-snapshots";
 import { prepareEvidence } from "@/lib/evidence";
 import { createLogisticsAccount } from "@/lib/logistics-accounts";
 import { logisticsProfile } from "@/lib/logistics-auth";
 import { changeLogisticsPassword } from "@/lib/logistics-passwords";
-import { canAccess, canManagePackingErrors, changeReasons, isNamedTaskAssignee, isOpenManagement, isReturnReason, profileNameMaxLength, roles, unclassifiedReturn, warehouseErrorReason, workflow, workPriorities, type Module, type WorkRecord } from "@/lib/logistics";
+import { canAccess, canManagePackingErrors, canSyncLogisticsSource, changeReasons, isNamedTaskAssignee, isOpenManagement, isReturnReason, profileNameMaxLength, roles, unclassifiedReturn, warehouseErrorReason, workflow, workPriorities, type Module, type WorkRecord } from "@/lib/logistics";
 import { changeRecord, claimManagement, changeUser, createStockItem, logisticsGuideById, logisticsRecords, removeWorkRecord, saveRecord, saveReturnReason, saveStock, saveTaskDetails, saveWarehouseZone, startManagement } from "@/lib/logistics-store";
 import { saveShiftNotice } from "@/lib/logistics-store";
 import { isNoveltyCase, linkedNoveltyCases, manualNoveltyMarker, noveltySourceLabel, reportedNovelties } from "@/lib/novelty-management";
@@ -506,8 +506,8 @@ export async function updateNoveltyManagement(form: FormData) {
   const existing = linkedNoveltyCases(records).get(guide + ":" + key);
   if (existing) await updateCase(existing, (notice, state) => notice === "gestion-guardada" && (!existing.assigned || existing.assigned === actor.id) ? caseUrl(existing.id, notice, state) : back(notice));
   const { state, note, evidence, contact } = await managementUpdateFields(form, "pqrs", back, taking);
-  const reports = await reportedNovelties(bogotaDate(), page).catch(() => null);
-  const report = reports?.rows.find((row) => row.key === key && row.number === guide);
+  const report = demo ? (await reportedNovelties(bogotaDate(), page).catch(() => null))?.rows.find((row) => row.key === key && row.number === guide) :
+    await effiNoveltyByKey(key, guide).catch(() => null);
   if (!report) redirect(back("gestion-invalida"));
   const id = stableWorkId("novedad Effi", guide, key);
   const saved = await startManagement({ id, type: "pqrs", guide,
@@ -671,6 +671,7 @@ export async function resyncLogistics(form: FormData) {
   const result = await syncLogistics(source, actor.id);
   if (source === "effi") {
     updateTag(effiDispatchCacheTag);
+    updateTag(effiNoveltyCacheTag);
     if (result === "ok") updateTag(effiTrackingCacheTag);
   }
   redirect(route("administracion", result === "ok" ? "guardado" : result));
@@ -680,10 +681,11 @@ export type HeaderSyncState = "idle" | "ok" | "busy" | "failed" | "unavailable";
 
 export async function syncSourceFromHeader(source: SourceId, _previous: HeaderSyncState): Promise<HeaderSyncState> {
   const actor = await logisticsProfile();
-  if (!actor || demo || !canAccess(actor.role, "administracion") || !sourceIds.includes(source)) return "unavailable";
+  if (!actor || demo || !sourceIds.includes(source) || !canSyncLogisticsSource(actor.role, source)) return "unavailable";
   const result = await syncLogistics(source, actor.id).catch(() => "failed" as const);
   if (source === "effi") {
     updateTag(effiDispatchCacheTag);
+    updateTag(effiNoveltyCacheTag);
     if (result === "ok") updateTag(effiTrackingCacheTag);
   }
   if (source === "effi" || result !== "busy") refresh();

@@ -15,11 +15,11 @@ export function SourceSyncButton({ id, name, className, status, children }: {
     busy: "Ya se está sincronizando " + name + ".",
     failed: id === "effi" ? "No se pudo actualizar el corte de guías. Sigue disponible el último corte."
       : "No se pudo consultar " + name + ". Sigue disponible el último corte.",
-    unavailable: "La sincronización requiere una sesión de administrador.",
+    unavailable: "Tu perfil no tiene permiso para actualizar " + name + ".",
   };
   return <form action={action} className="header-source-sync">
-    <button type="submit" className={className} title={"Sincronizar " + name}
-      aria-label={pending ? "Sincronizando " + name : status + " · Sincronizar " + name} disabled={pending} aria-busy={pending}>
+    <button type="submit" className={className} title={"Actualizar " + name}
+      aria-label={pending ? "Sincronizando " + name : status + " · Actualizar " + name} disabled={pending} aria-busy={pending}>
       {pending ? <span>{name} · Sincronizando…</span> : children}
       <RefreshCw size={14} aria-hidden="true" />
     </button>

@@ -50,6 +50,8 @@ const access: Record<Exclude<LogisticsRole, "administrador">, readonly Module[]>
 };
 export const canAccess = (role: LogisticsRole, module: Module) =>
   module === "perfil" || (module === "asistente" && role !== "bodega") || role === "administrador" || access[role].includes(module);
+export const canSyncLogisticsSource = (role: LogisticsRole, source: "effi" | "master") =>
+  role === "administrador" || role === "pqrs" && source === "effi";
 export const canManagePackingErrors = (role: LogisticsRole) => role === "administrador" || role === "pqrs";
 
 export type Guide = {

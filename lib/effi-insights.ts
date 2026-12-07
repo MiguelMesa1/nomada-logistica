@@ -5,6 +5,8 @@ import { normalizeGuide } from "./logistics-sync";
 import { monitoredStates } from "./carrier-metrics";
 import { addDays, bogotaDate } from "./format";
 import { effiRecipient, formatEffiGuideDetail, selectEffiGuide } from "./effi-guide-detail";
+import { canSolveEffiNovelty, confirmedEffiSolutions, normalizeEffiNovelty, normalizeEffiSolution, noveltyId, readEffiSolutionReceipt,
+  type EffiNovelty, type effiSolutionPayload } from "./effi-novelty";
 
 import { effiHeaders as headers, fetchReturnIndicator, metric, textValue as string } from "./effi-return-indicator";
 export { effiPeriod } from "./effi-return-snapshots";
@@ -13,6 +15,7 @@ type Row = Record<string, unknown>;
 const effi = "https://effi.com.co";
 export const effiTrackingCacheTag = "effi-seguimiento";
 export const effiDispatchCacheTag = "effi-despachos";
+export const effiNoveltyCacheTag = "effi-novedades";
 
 export const returnIndicator = unstable_cache(fetchReturnIndicator, ["effi-logistica-indicadores-v2"], { revalidate: 300 });
 
@@ -277,12 +280,45 @@ export const effiTrackingOrigin = unstable_cache(async (id: string) =>
   (await findEffiTrackingGuide(id, "", AbortSignal.timeout(2500)))?.origin ?? "",
 ["effi-seguimiento-origen-v1"], { revalidate: 300, tags: [effiTrackingCacheTag] });
 
-export const effiNovelties = unstable_cache(async (today: string, page: number) => {
+export const effiNovelties = unstable_cache(async (today: string, page: number, state = "1") => {
   const from = addDays(today, -6);
-  const result = await getEffi("novedad_guia_transporte", { desde: from, hasta: today, vigente: "1", t_novedad: "2", est_novedad: "1" }, page);
-  return { ...result, from, rows: result.rows.filter((r) => string(r.empresa) === process.env.EFFI_COMPANY_ID)
-    .map((r) => ({ key: [r.sucursal, r.id].map(string).join(":"), number: string(r.guia_novedad), reason: string(r.nombre_novedad), at: string(r.fecha_trans_transportadora) })) };
-}, ["effi-novedades-pendientes-v1"], { revalidate: 180 });
+  const result = await getEffi("novedad_guia_transporte", { desde: from, hasta: today + " 23:59:59", vigente: "1", t_novedad: "2", est_novedad: state }, page);
+  return { ...result, from, rows: result.rows.filter((r) => string(r.empresa) === process.env.EFFI_COMPANY_ID).map(normalizeEffiNovelty)
+    .map(({ key, number, reason, at, carrier, recipient, stateLabel, lastManagement, managementCount }) =>
+      ({ key, number, reason, at, carrier, city: recipient.city, stateLabel, lastManagement, managementCount })) };
+}, ["effi-novedades-estado-v2"], { revalidate: 90, tags: [effiNoveltyCacheTag] });
+
+export async function effiNoveltyByKey(key: string, number: string) {
+  const [branch, id, extra] = key.split(":");
+  const company = process.env.EFFI_COMPANY_ID ?? "";
+  if (!noveltyId(company) || !noveltyId(branch) || !noveltyId(id ?? "") || extra !== undefined || !number || number.length > 20) return null;
+  const { rows } = await getEffi("novedad_guia_transporte", { id, sucursal: branch, vigente: "1", t_novedad: "2" }, 1);
+  const matches = rows.map(normalizeEffiNovelty).filter((item) => item.company === company && item.key === key && item.number === number);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+export async function effiNoveltyHistory(item: EffiNovelty) {
+  const { rows } = await getEffi("gestion_novedad_guia_transporte", { id: item.id }, 1, 100);
+  return rows.filter((row) => string(row.empresa) === item.company && string(row.id) === item.id &&
+    string(row.guia_novedad) === item.number).map(normalizeEffiSolution).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export async function effiNoveltyOptions(item: EffiNovelty, today: string) {
+  if (!canSolveEffiNovelty(item)) return [];
+  const { rows } = await getEffi("gestion_novedad_guia_transporte", {
+    desde: addDays(today, -180), hasta: today + " 23:59:59", est_gestion: "2",
+    transportadora_efficommerce: item.carrierId, id_novedad: item.reasonId,
+  }, 1, 100);
+  return confirmedEffiSolutions(rows, item);
+}
+
+export async function postEffiNoveltySolution(item: EffiNovelty, payload: NonNullable<ReturnType<typeof effiSolutionPayload>>) {
+  const response = await fetch(effi + "/api/gestion_novedad_guia_transporte", {
+    method: "POST", headers: { ...headers(), "Content-Type": "application/json" }, body: JSON.stringify(payload),
+    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(12000),
+  });
+  return readEffiSolutionReceipt(response, item, payload.id_solucion);
+}
 
 export const effiOfficePickups = unstable_cache(async (today: string, page: number) => {
   const company = process.env.EFFI_COMPANY_ID ?? "";

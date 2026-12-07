@@ -6,7 +6,7 @@ Portal web instalable para gestionar la operación logística de Nómada, desde 
 
 - **Bodega.** Tablero de guías y despachos, tareas diarias, registro de errores de empaque, mapa de bodega e inventario de insumos con ingresos, egresos y motivos.
 - **Seguimiento.** Búsqueda de guías, expediente con historial de estados de Effi y relación de despacho cuando está disponible.
-- **Gestión de casos.** PQRS, novedades de Effi, retiros en oficina y cambios de producto, con observaciones y evidencias en los flujos que las admiten.
+- **Gestión de casos.** Movimientos trans, novedades de Effi, retiros en oficina y cambios de producto, con observaciones y evidencias en los flujos que las admiten.
 - **Devoluciones y alertas.** Clasificación de motivos, indicadores por transportadora y consulta de la tasa de devoluciones por fechas.
 - **Destinos contraentrega.** Búsqueda de cobertura, configuración de transportadoras habilitadas y efectividad de entrega por municipio y transportadora en los últimos tres meses.
 - **Operación diaria.** Pendientes del turno, Logybot, administración de usuarios y sincronización de Effi y Master Key según el rol.

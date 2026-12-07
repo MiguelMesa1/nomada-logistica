@@ -457,7 +457,7 @@ async function NoveltyManagementPanel({ report, record, newCase, page, view, clo
       </form> : null}
       {earlier.length ? <details className="management-previous"><summary>Ver historial anterior</summary><ManagementHistory entries={earlier} /></details> : null}
       {record ? <Link href={"/?" + new URLSearchParams({ modulo: "pqrs", caso: record.id, vista: "todos" }) + "#caso-" + record.id}
-        className="office-panel-link" prefetch={false}>Abrir caso PQRS</Link> : null}
+        className="office-panel-link" prefetch={false}>Abrir caso en Movimientos trans</Link> : null}
     </div>
   </aside>;
 }

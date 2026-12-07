@@ -9,7 +9,7 @@ const nouns: [ReportType, RegExp][] = [
   ["tasa", /\btasa (?:oficial )?de devolucion(?:es)?\b/],
   ["relaciones", /\brelaciones? de despacho\b|\brelacion de despacho\b/],
   ["errores", /\b(?:errores?|fallos?|fallas?) de (?:empaque|bodega)\b/],
-  ["novedades", /\bnovedad(?:es)?(?: pendientes?)?\b/], ["pqrs", /\b(?:casos? )?pqrs\b/],
+  ["novedades", /\bnovedad(?:es)?(?: pendientes?)?\b/], ["pqrs", /\b(?:casos? )?(?:pqrs|movimientos? trans)\b/],
   ["cambios", /\bcambios?(?: de producto)?\b/], ["devueltas", /(?<!tasa de )(?<!tasa oficial de )\b(?:guias? )?(?:devueltas?|devoluciones)\b/],
   ["entregas", /\b(?:guias? |pedidos? )?(?:entregas|entregad[oa]s?|entregamos|entregaron)\b/],
   ["creadas", /\b(?:guias? )?(?:cread[oa]s?|generad[oa]s?|creamos|generamos)\b/],

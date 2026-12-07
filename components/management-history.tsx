@@ -33,7 +33,7 @@ export function ManagementFeedback({ notice }: { notice: string | null }) {
     : notice === "gestion-ocupada" ? "La gestión ya está asignada a otra persona."
     : notice === "gestion-archivo" ? evidenceError
     : notice === "gestion-invalida" || notice === "observacion-oficina-invalida"
-      ? "Indica un estado, una observación o un adjunto. Para resolver o cerrar un caso PQRS, agrega una observación." : "";
+      ? "Indica un estado, una observación o un adjunto. Para resolver o cerrar un caso de Movimientos trans, agrega una observación." : "";
   return text ? <p className="office-panel-feedback" role="status">{text}</p> : null;
 }
 

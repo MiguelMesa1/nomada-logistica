@@ -33,7 +33,7 @@ export function ModuleEmblem({ id }: { id: Module }) {
 }
 
 const compactLabels: Partial<Record<Module, string>> = {
-  guias: "Guías", pqrs: "PQRS", tareas: "Tareas", seguimiento: "Rastreo", oficina: "Retiros", destinos: "Destinos",
+  guias: "Guías", pqrs: labels.pqrs, tareas: "Tareas", seguimiento: "Rastreo", oficina: "Retiros", destinos: "Destinos",
 };
 function NavItem({ id, current, label = labels[id] }: { id: Module; current: Module; label?: string }) {
   const Icon = icons[id];

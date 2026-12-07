@@ -13,7 +13,7 @@ const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toL
 
 const procedureTopics = {
   alertas: /\b(?:alertas?|sin movimiento|entregas? vencidas?|recogidas?)\b/,
-  pqrs: /\b(?:pqrs|radicados?)\b/,
+  pqrs: /\b(?:pqrs|movimientos? trans|radicados?)\b/,
   errores: /\b(?:errores? de (?:empaque|bodega))\b/,
   oficina: /\b(?:oficina|retiros?)\b/,
   tareas: /\b(?:tareas?|tablero de tareas)\b/,
@@ -111,8 +111,8 @@ export function readLogybotAnswer(text: string): string | null {
 }
 
 export const logisticsProcedures = {
-  alertas: "Guías sin movimiento ordena guías abiertas por días sin actividad en Effi. Se puede abrir el caso PQRS existente o iniciar uno. Administración ajusta el umbral por transportadora.",
-  pqrs: "PQRS permite tomar un caso, registrar actuaciones, adjuntar evidencia y consultar su historial.",
+  alertas: "Guías sin movimiento ordena guías abiertas por días sin actividad en Effi. Se puede abrir el caso existente de Movimientos trans o iniciar uno. Administración ajusta el umbral por transportadora.",
+  pqrs: "Movimientos trans permite tomar un caso, registrar actuaciones, adjuntar evidencia y consultar su historial.",
   errores: "Errores de empaque muestra fallos de bodega derivados de cambios registrados. Las novedades de transportadora y las devoluciones se consultan por separado.",
   oficina: "En Retiros en oficina, filtra los pendientes por guía, destino o transportadora y abre Revisar retiro. Las gestiones tomadas aparecen en Gestiones activas y las cerradas en Finalizadas.",
   tareas: "Abre Tareas y elige Nueva tarea para registrarla. En Detalle e historial puedes cambiar el estado con Mover. Si la marcas como Completada, queda en la pestaña Completadas con sus notas.",

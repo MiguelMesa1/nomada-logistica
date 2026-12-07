@@ -4,7 +4,7 @@ import "./workspace.css";
 
 export const metadata: Metadata = {
   title: "Nómada Logística",
-  description: "Portal privado de bodega, seguimiento logístico, PQRS y recuperación",
+  description: "Portal privado de bodega, seguimiento logístico, Movimientos trans y recuperación",
   icons: { icon: { url: "/nomada-avatar.webp", type: "image/webp" }, apple: "/icon-192.png" },
   appleWebApp: { capable: true, title: "Nómada", statusBarStyle: "black-translucent" },
   robots: { index: false, follow: false },

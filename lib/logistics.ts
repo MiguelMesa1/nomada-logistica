@@ -1,7 +1,7 @@
 export const roles = {
   administrador: "Administrador",
   bodega: "Encargado de Bodega",
-  pqrs: "Asesor de PQRS",
+  pqrs: "Asesor de Movimientos trans",
   recuperacion: "Asesor de Recuperación",
 } as const;
 export type LogisticsRole = keyof typeof roles;
@@ -31,14 +31,14 @@ export function withActiveLogisticsRole(profile: LogisticsProfile, choice?: stri
 export const sections = {
   Inicio: ["inicio", "turno", "asistente"],
   Bodega: ["guias", "errores", "insumos", "mapa", "tareas"],
-  "PQRS y logística": ["pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones", "alertas"],
+  "Movimientos trans y logística": ["pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones", "alertas"],
   Recuperación: ["destinos"],
   Sistema: ["administracion"],
 } as const;
 export type Module = typeof sections[keyof typeof sections][number] | "perfil";
 export const labels: Record<Module, string> = {
   turno: "Mi turno", inicio: "Inicio", asistente: "Logybot", guias: "Tablero de guías", errores: "Errores de empaque", insumos: "Insumos",
-  mapa: "Mapa de bodega", tareas: "Tareas diarias", pqrs: "Casos PQRS", seguimiento: "Seguimiento de guías",
+  mapa: "Mapa de bodega", tareas: "Tareas diarias", pqrs: "Movimientos trans", seguimiento: "Seguimiento de guías",
   novedades: "Novedades Effi", oficina: "Retiros en oficina", cambios: "Cambios de producto",
   alertas: "Alertas de guías",
   devoluciones: "Devoluciones", destinos: "Destinos contraentrega", administracion: "Administración", perfil: "Mi perfil",
@@ -83,6 +83,7 @@ export const isNamedTaskAssignee = (value: string) => taskAssignees.some((name) 
 export const isWarehouseTaskAssignee = (task: Pick<WorkRecord, "assigned" | "review">) =>
   (!task.review || task.review === "Bodega") && isNamedTaskAssignee(task.assigned);
 export const taskAreas = ["PQRS", "Recuperación", "Bodega"] as const;
+export const taskAreaLabel = (area: string) => area === "PQRS" ? labels.pqrs : area;
 export const isTaskArea = (value: string) => taskAreas.some((area) => area === value);
 export type TaskDetails = Pick<WorkRecord, "title" | "detail" | "due" | "priority" | "assigned" | "review">;
 export type Source = { at: string; error: boolean };

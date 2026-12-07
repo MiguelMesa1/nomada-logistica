@@ -10,7 +10,7 @@ export const reportTypes = {
   envios: ["destinos", "Guías vigentes por fecha de envío"],
   novedades: ["novedades", "Novedades pendientes registradas"],
   errores: ["errores", "Errores de empaque registrados"],
-  pqrs: ["pqrs", "Casos PQRS registrados"],
+  pqrs: ["pqrs", "Casos de Movimientos trans registrados"],
   cambios: ["cambios", "Cambios de producto registrados"],
   relaciones: ["guias", "Relaciones de despacho vigentes"],
   devueltas: ["devoluciones", "Guías devueltas por fecha de estado final"],
@@ -36,7 +36,7 @@ export const reportFormat = {
       ...Object.fromEntries(textFields.map((k) => [k, { type: "string" }])) } },
 } as const;
 
-export const reportClarification = "¿Qué quieres medir y en qué período? Puedo distinguir entregas, novedades de transportadora, devoluciones, errores de empaque, cambios y casos PQRS. Por ejemplo: «Entregas de ayer por transportadora».";
+export const reportClarification = "¿Qué quieres medir y en qué período? Puedo distinguir entregas, novedades de transportadora, devoluciones, errores de empaque, cambios y casos de Movimientos trans. Por ejemplo: «Entregas de ayer por transportadora».";
 
 export function readReportPlan(raw: unknown, today: string) {
   if (!raw || typeof raw !== "object") return null;

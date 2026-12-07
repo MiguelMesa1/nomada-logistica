@@ -15,7 +15,7 @@ import { caseOwner, CaseStatus } from "@/components/case-queues";
 import { PendingSubmit } from "@/components/pending-submit";
 import { WarehouseMap } from "@/components/warehouse-map";
 import { destinationKey } from "@/lib/destination-coverage";
-import { boardGuideDeparture, canManageAssignedCase, guideStatusDuration, isTaskArea, taskAreas, taskCompletedAt, taskCompletionStaysOnBoard } from "@/lib/logistics";
+import { boardGuideDeparture, canManageAssignedCase, guideStatusDuration, isTaskArea, taskAreaLabel, taskAreas, taskCompletedAt, taskCompletionStaysOnBoard } from "@/lib/logistics";
 import { guideStatusFilter, guideStatusOptions, type GuideModule, type GuidePage } from "@/lib/guide-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -105,7 +105,7 @@ export function LogisticsHome({ data, profile, dashboard, dispatches, today }: {
       href: "/?modulo=guias&estado=arrastre#listado-guias", Icon: Truck },
     { module: "tareas", label: "Tareas atrasadas", count: tasks.filter((task) => isTaskOverdue(task, today)).length,
       href: "/?modulo=tareas&filtroTareas=atrasadas#tablero-tareas", Icon: CalendarDays },
-    { module: "pqrs", label: "Casos PQRS por gestionar", count: cases.length,
+    { module: "pqrs", label: "Casos de Movimientos trans por gestionar", count: cases.length,
       href: "/?modulo=pqrs#listado-casos", Icon: ClipboardList },
     { module: "novedades", label: "Mis novedades", href: "/?modulo=novedades&vistaNovedad=mios#effi-consulta", Icon: CircleAlert },
     { module: "oficina", label: "Mis retiros en oficina", href: "/?modulo=oficina&vistaOficina=mias#mis-casos-oficina", Icon: UserRound },
@@ -157,7 +157,7 @@ export function LogisticsHome({ data, profile, dashboard, dispatches, today }: {
           <div className="log-line" key={g.id}><GuideLink guide={g} module="guias" context={{ estado: "arrastre" }} /><span className="muted">{g.city} · {g.carrier}</span><span className="tag">{calendarDate(g.created)}</span></div>
         )}{counts?.backlog ? null : <p className="empty">{data.effi?.at ? "Sin guías pendientes en el corte." : "Aún no hay una lectura de Effi."}</p>}</CardContent>
       </Card> : null}
-      {canAccess(profile.role, "pqrs") ? <WorkSummary title="PQRS por atender" module="pqrs" records={cases} /> : null}
+      {canAccess(profile.role, "pqrs") ? <WorkSummary title="Movimientos trans por atender" module="pqrs" records={cases} /> : null}
       {canAccess(profile.role, "tareas") ? <WorkSummary title="Tareas de bodega" module="tareas" records={tasks} /> : null}
     </div> : null}
   </>;
@@ -194,7 +194,7 @@ export function TrackingExpedient({ selected, records, effiAt, showPqrs, carrier
         <div><dt>Salida registrada</dt><dd>{boardGuideDeparture(selected) ? calendarDate(boardGuideDeparture(selected)) : "Sin salida confirmada"}</dd></div>
         {carrierStatus ? <div><dt>Último estado de la transportadora</dt><dd>{carrierStatus}</dd></div> : null}
         <div><dt>Documento Effi</dt><dd>{selected.reference || "Sin dato"}</dd></div>
-        {openCases !== null ? <div><dt>Casos PQRS abiertos</dt><dd>{number(openCases)}</dd></div> : null}
+        {openCases !== null ? <div><dt>Casos abiertos de Movimientos trans</dt><dd>{number(openCases)}</dd></div> : null}
         {selected.returnNumber ? <div><dt>Guía de devolución</dt><dd>{selected.returnNumber}</dd></div> : null}
       </dl>
       {linked.length ? <ul className="tracking-record-links">{linked.map((record) => {
@@ -388,7 +388,7 @@ function WorkScheduleFields({ record, defaultDue }: { record?: WorkRecord; defau
 function TaskAssigneeField({ users, record, warehouseOnly = false }: { users: LogisticsProfile[]; record?: WorkRecord; warehouseOnly?: boolean }) {
   const legacy = record?.assigned && !isNamedTaskAssignee(record.assigned) ? record.assigned : "";
   return <>{warehouseOnly ? null : <label>Área<select name="area" defaultValue={record?.review === "Administración" ? "PQRS" : record && isTaskArea(record.review) ? record.review : "Bodega"}>
-    {taskAreas.map((area) => <option key={area}>{area}</option>)}
+    {taskAreas.map((area) => <option key={area} value={area}>{taskAreaLabel(area)}</option>)}
   </select></label>}<label>Responsable de tarea<select name="assigned" defaultValue={record?.assigned ?? ""} required={!record || Boolean(record.assigned)}>
     <option value="">Seleccionar</option>
     {legacy ? <option value={legacy}>{users.find((user) => user.id === legacy)?.name ?? "Responsable anterior"} (asignación actual)</option> : null}
@@ -528,7 +528,7 @@ function TaskBoard({ records, eventsByRecord, users, profile, query, today }: {
                   {assignee || completedOn || record.due || isTaskArea(record.review) ? <div className="task-card-meta muted">
                     {overdue.has(record.id) ? <span className="log-badge log-badge-danger"><CircleAlert size={14} aria-hidden="true" />En atraso</span> : null}
                     {overdue.has(record.id) ? <span>{record.state}</span> : null}
-                    {isTaskArea(record.review) ? <span className="task-area-label">{record.review}</span> : null}
+                    {isTaskArea(record.review) ? <span className="task-area-label">{taskAreaLabel(record.review)}</span> : null}
                     {completedOn ? <span className="task-completed-date"><CheckCircle2 size={14} aria-hidden="true" /><time dateTime={completedOn}>Completada el {calendarDate(completedOn)}</time></span> : null}
                     {record.due ? <span><CalendarDays size={14} aria-hidden="true" /><time dateTime={record.due}>{completedView ? "Vencía" : "Vence"} {calendarDate(record.due)}</time></span> : null}
                   </div> : null}
@@ -703,14 +703,14 @@ export function WorkView({ module, data, users, profile, query, recipient, today
         {pqrs && !newCase ? <Link className="button button-primary" href={moduleLink("pqrs", { ...caseContext, nuevo: "1" }) + "#nuevo-caso"}><Plus size={16} aria-hidden="true" />Nuevo caso</Link> : null}
       </CardHeader>
       {pqrs ? <div className="log-case-tools">
-        <nav className="log-segments" aria-label="Vistas de PQRS">
+        <nav className="log-segments" aria-label="Vistas de Movimientos trans">
           {caseViews.map(({ key, label }) => <Link key={key} href={moduleLink("pqrs", { ...caseContext, vista: key }) + "#listado-casos"} prefetch={false}
             className={key === "mios" ? "my-cases-link" : undefined} aria-current={caseView === key ? "page" : undefined}>{label}<span>{caseGroups[key].length}</span></Link>)}
         </nav>
         <form className="search log-case-search" action="/" key={caseSearch}>
           <input type="hidden" name="modulo" value="pqrs" />
           <input type="hidden" name="vista" value={caseView} />
-          <input type="search" name="buscar" maxLength={120} defaultValue={caseSearch} enterKeyHint="search" aria-label="Buscar caso PQRS" placeholder="Buscar por motivo, guía o radicado" />
+          <input type="search" name="buscar" maxLength={120} defaultValue={caseSearch} enterKeyHint="search" aria-label="Buscar caso en Movimientos trans" placeholder="Buscar por motivo, guía o radicado" />
           <button aria-label="Buscar caso" type="submit"><Search size={16} /></button>
         </form>
       </div> : null}
@@ -766,7 +766,7 @@ export function WorkView({ module, data, users, profile, query, recipient, today
         </details>;
       })}</div> : pqrs ? <div className="log-empty">
         <Inbox size={22} aria-hidden="true" />
-        <p>{caseSearch ? "No hay casos que coincidan con la búsqueda." : caseView === "" ? "No hay casos por gestionar." : caseView === "mios" ? "No tienes casos PQRS pendientes asignados." : caseView === "cerrados" ? "No hay casos finalizados." : "Aún no hay casos registrados."}</p>
+        <p>{caseSearch ? "No hay casos que coincidan con la búsqueda." : caseView === "" ? "No hay casos por gestionar." : caseView === "mios" ? "No tienes casos pendientes asignados." : caseView === "cerrados" ? "No hay casos finalizados." : "Aún no hay casos registrados."}</p>
         {caseSearch ? <Link className="text-link" href={moduleLink("pqrs", { vista: caseView })}>Limpiar búsqueda</Link> : null}
       </div> : <p className="empty">{module === "errores" ? "Aún no hay cambios con motivo «Error de bodega»." : "Aún no hay registros."}</p>}
     </Card>;
@@ -835,7 +835,7 @@ export function AdminView({ users, actorId, data, audit, demo }: {
       {data.master ? <p className="muted">Master Key · {data.master.period} · {masterTiming(data)} · {data.master.range}</p> : null}
     </CardContent></Card>
     <Card><CardHeader><CardTitle>Auditoría</CardTitle></CardHeader><CardContent>{audit.map((event, index) => <div className="log-line" key={index}>
-      <strong>{event.action}</strong><span>{event.actor}</span><span className="muted">{stamp(event.at)}</span>
+      <strong>{event.action === "Eliminó caso PQRS" ? "Eliminó caso de Movimientos trans" : event.action}</strong><span>{event.actor}</span><span className="muted">{stamp(event.at)}</span>
     </div>)}{audit.length ? null : <p className="empty">Aún no hay operaciones registradas.</p>}</CardContent></Card>
   </>;
 }

@@ -30,7 +30,7 @@ function AlertLinks({ guide, profile, existing, inbox }: { guide: Guide; profile
     "/?" + new URLSearchParams({ modulo: "pqrs", nuevo: "1", guia: guide.id, alerta: inbox }) + "#nuevo-caso";
   return <div className="carrier-alert-links">
     <Link className="text-link" prefetch={false} href={"/?" + new URLSearchParams({ modulo: canAccess(profile.role, "seguimiento") ? "seguimiento" : "guias", guia: guide.id }) + "#expediente-guia"}>Ver guía</Link>
-    {canAccess(profile.role, "pqrs") ? <Link className="button button-outline" prefetch={false} href={caseUrl}>{existing ? "Continuar caso PQRS" : "Crear caso PQRS"}</Link> : null}
+    {canAccess(profile.role, "pqrs") ? <Link className="button button-outline" prefetch={false} href={caseUrl}>{existing ? "Continuar caso" : "Crear caso en Movimientos trans"}</Link> : null}
   </div>;
 }
 

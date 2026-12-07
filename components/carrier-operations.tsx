@@ -72,7 +72,7 @@ export async function IdleAlertsView({ today, profile, query }: Props & { profil
               <Link className="text-link" prefetch={false} href={"/?" + new URLSearchParams({ modulo: canAccess(profile.role, "seguimiento") ? "seguimiento" : "guias", guia: guide.id }) + "#expediente-guia"}>Ver guía</Link>
               {cases?.map(r => <div className="alert-case" key={r.id}>
                 <Link className="text-link" prefetch={false} href={"/?modulo=pqrs&caso=" + r.id + "#caso-" + r.id}>{r.title} · Continuar caso</Link>
-                <small>{r.assigned ? r.assigneeName || "Responsable anterior" : "Por atender en PQRS"} · {contactLabel(r.updated)}</small>
+                <small>{r.assigned ? r.assigneeName || "Responsable anterior" : "Por atender en Movimientos trans"} · {contactLabel(r.updated)}</small>
                 <span>{r.lastNote || r.state}</span>
                 {r.contact ? <small>Próximo contacto · {contactLabel(r.contact)}</small> : null}
               </div>)}
@@ -83,7 +83,7 @@ export async function IdleAlertsView({ today, profile, query }: Props & { profil
           </article>;
         })}
         {!visible.length ? <p className="empty">{failed ? "Todavía no hay alertas confirmadas." : "Ninguna guía supera el umbral de revisión para esta selección."}</p> : null}
-        {!linked || canAccess(profile.role, "pqrs") && refs.length > 0 && !caseData ? <p className="warning">No se pudieron verificar los casos PQRS vinculados.</p> : null}
+        {!linked || canAccess(profile.role, "pqrs") && refs.length > 0 && !caseData ? <p className="warning">No se pudieron verificar los casos vinculados de Movimientos trans.</p> : null}
         {pages > 1 ? <nav className="carrier-alert-links" aria-label="Páginas de alertas">{page > 1 ? <Link href={pageUrl(page - 1)}>Anterior</Link> : null} Página {page} de {pages} {page < pages ? <Link href={pageUrl(page + 1)}>Siguiente</Link> : null}</nav> : null}
       </CardContent>
     </Card>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { updateShiftItem } from "@/app/logistics-actions";
-import { canAccess, isTaskArea, taskAreas, workflow, type LogisticsProfile } from "@/lib/logistics";
+import { canAccess, isTaskArea, taskAreaLabel, taskAreas, workflow, type LogisticsProfile } from "@/lib/logistics";
 import { shiftItems } from "@/lib/logistics-store";
 import { isTransientDatabaseError } from "@/lib/database";
 import { isNoveltyCase } from "@/lib/novelty-management";
@@ -32,7 +32,7 @@ function sourceUrl(item: ShiftItem) {
 
 function label(item: ShiftItem) {
   return item.type === "tareas" ? "Tarea" : item.type === "oficina" ? "Retiro en oficina"
-    : item.type === "cambios" ? "Cambio de producto" : isNoveltyCase(item) ? "Novedad" : "PQRS";
+    : item.type === "cambios" ? "Cambio de producto" : isNoveltyCase(item) ? "Novedad" : taskAreaLabel("PQRS");
 }
 
 export async function ShiftInbox({ profile, query }: { profile: LogisticsProfile; query: URLSearchParams }) {
@@ -50,14 +50,14 @@ export async function ShiftInbox({ profile, query }: { profile: LogisticsProfile
   const view = views.find(v => v.key === query.get("vistaTurno"))?.key ?? "pendientes";
   const tabs = <>
     {admin ? <nav className="shift-area-nav shift-departments" aria-label="Áreas del turno">{taskAreas.map((name) =>
-      <Link key={name} href={shiftUrl("pendientes", "", 1, name)} prefetch={false} aria-current={name === area ? "page" : undefined}>{name}</Link>)}</nav> : null}
-    {area === "PQRS" ? <div className="shift-department-links"><h3>Gestiones de PQRS</h3><ul>
-      {([["pqrs", "Casos PQRS"], ["oficina", "Oficina principal y retiros"], ["novedades", "Novedades"], ["devoluciones", "Devoluciones"],
+      <Link key={name} href={shiftUrl("pendientes", "", 1, name)} prefetch={false} aria-current={name === area ? "page" : undefined}>{taskAreaLabel(name)}</Link>)}</nav> : null}
+    {area === "PQRS" ? <div className="shift-department-links"><h3>Gestiones de Movimientos trans</h3><ul>
+      {([["pqrs", "Movimientos trans"], ["oficina", "Oficina principal y retiros"], ["novedades", "Novedades"], ["devoluciones", "Devoluciones"],
         ["cambios", "Cambios de producto"], ["alertas", "Alertas de guías"]] as const).map(([module, title]) =>
         <li key={module}><Link className="text-link" href={`/?modulo=${module}`} prefetch={false}>{title}</Link></li>)}
     </ul></div> : area === "Recuperación" ? <div className="shift-department-links"><Link className="text-link" href="/?modulo=destinos" prefetch={false}>Destinos contraentrega</Link></div>
       : <div className="shift-department-links"><Link className="text-link" href="/?modulo=tareas" prefetch={false}>Tablero de tareas de Bodega</Link></div>}
-    {area !== "Recuperación" ? <nav className="log-segments" aria-label={"Bandejas de " + area}>{views.map(v =>
+    {area !== "Recuperación" ? <nav className="log-segments" aria-label={"Bandejas de " + taskAreaLabel(area)}>{views.map(v =>
       <Link key={v.key} href={shiftUrl(v.key, "", 1, area)} aria-current={view === v.key ? "page" : undefined} prefetch={false}>{v.name}</Link>)}</nav> : null}
   </>;
   if (area === "Recuperación") return tabs;
@@ -85,7 +85,7 @@ export async function ShiftInbox({ profile, query }: { profile: LogisticsProfile
   const next = items.reduce((soonest, i) => i.contact > now ? Math.min(soonest, Date.parse(i.contact)) : soonest, midnight);
   return <>{tabs}<ShiftClock next={next} />
     <div className={selected ? "shift-layout with-detail" : "shift-layout"}>
-      <Card><CardHeader><CardTitle>{view === "programados" ? "Contactos programados" : "Por atender"}{area ? " · " + area : ""} · {rows.length}</CardTitle></CardHeader>
+      <Card><CardHeader><CardTitle>{view === "programados" ? "Contactos programados" : "Por atender"}{area ? " · " + taskAreaLabel(area) : ""} · {rows.length}</CardTitle></CardHeader>
         <CardContent>{(area === "PQRS" ? [...new Set(visible.map(label))] : [""]).map((name) =>
           <section className="shift-area-section" key={name}>{name ? <h3>{name}</h3> : null}{visible.filter((item) => !name || label(item) === name).map(item => <Link key={item.id} className="shift-row" href={shiftUrl(view, item.id, page, area)} prefetch={false}
           aria-current={selected?.id === item.id ? "true" : undefined}>

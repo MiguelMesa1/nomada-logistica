@@ -61,6 +61,17 @@ export const canSolveEffiNovelty = (item: EffiNovelty) =>
   noveltyId(item.id) && noveltyId(item.company) && noveltyId(item.carrierId) && noveltyId(item.reasonId) &&
   /^\d{1,13}$/.test(item.managementCount);
 
+export function effiSolutionCatalog(item: Pick<EffiNovelty, "carrierId" | "reasonId">): EffiSolution[] | null {
+  // Verified against Effi's Create solution form for Coordinadora, reason 713.
+  if (item.carrierId !== "6" || item.reasonId !== "713") return null;
+  return [
+    { id: "8", name: "Devolver a remitente inicial", delivery: false },
+    { id: "12", name: "Entregar en punto droop o en droop terminal", delivery: true },
+    { id: "15", name: "Entregar en nueva dirección", delivery: true },
+    { id: "25", name: "Volver a ofrecer", delivery: true },
+  ];
+}
+
 export function confirmedEffiSolutions(rows: Row[], item: EffiNovelty): EffiSolution[] {
   const found = new Map<string, EffiSolution>();
   const inconsistent = new Set<string>();

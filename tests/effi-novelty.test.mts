@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canSolveEffiNovelty, confirmedEffiSolutions, effiSolutionPayload, normalizeEffiNovelty, readEffiSolutionReceipt } from "../lib/effi-novelty.ts";
+import { canSolveEffiNovelty, confirmedEffiSolutions, effiSolutionCatalog, effiSolutionPayload, normalizeEffiNovelty, readEffiSolutionReceipt } from "../lib/effi-novelty.ts";
 
 const item = normalizeEffiNovelty({ empresa: "5", id: "41", id_novedad: "17", sucursal_guia: "2",
   guia_novedad: "12345678", transportadora_efficommerce: "9", t_novedad: "2", est_novedad: "1",
@@ -40,6 +40,30 @@ test("Exige descripción y datos de reentrega, y omite los datos de entrega cuan
   });
   assert.deepEqual(effiSolutionPayload(item, options, makeForm({ ...delivery, solution: "7", date: "2026-12-12" }), today),
     { id_novedad: 41, empresa_novedad: 5, gestion: "Confirmado", id_solucion: 7 });
+});
+
+test("Incluye una opción ya en espera de envío y conserva el filtro por motivo", () => {
+  const pickup = { ...deliveryOption, id_solucion: "12", est_gestion: "4", nombre_solucion: "Entregar en punto de recogida" };
+  const options = confirmedEffiSolutions([returnOption, deliveryOption, pickup,
+    { ...pickup, id_solucion: "13", id_novedad: "19" }], item);
+  assert.deepEqual(options.map(({ id }) => id), ["7", "12", "11"]);
+});
+
+test("Coordinadora ofrece las cuatro opciones verificadas para el motivo 713", () => {
+  const novelty = { ...item, carrierId: "6", reasonId: "713" };
+  const options = effiSolutionCatalog(novelty);
+  assert.ok(options);
+  assert.deepEqual(options.map(({ id, delivery }) => [id, delivery]), [
+    ["8", false], ["12", true], ["15", true], ["25", true],
+  ]);
+  assert.equal(effiSolutionCatalog({ ...novelty, carrierId: "9" }), null);
+  assert.equal(effiSolutionCatalog({ ...novelty, reasonId: "714" }), null);
+  const today = "2026-12-07";
+  const base = { solution: "15", description: "Cliente confirmó una nueva dirección" };
+  assert.equal(effiSolutionPayload(novelty, options, makeForm(base), today), null);
+  assert.equal(effiSolutionPayload(novelty, options, makeForm({
+    ...base, date: "2026-12-08", recipient: "Cliente", address: "Calle 10 # 20-30", phones: "3000000000",
+  }), today)?.id_solucion, 15);
 });
 
 test("Separa recepción confirmada, rechazo explícito y resultado incierto sin asumir un estado", async () => {

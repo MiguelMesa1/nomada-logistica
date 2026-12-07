@@ -1377,6 +1377,18 @@ details[open] > summary .log-chevron { transform: rotate(180deg); }
 .novelty-quick label { min-width: 0; }
 .novelty-quick :is(input,select) { width: 100%; min-width: 0; }
 .novelty-effi-details { display: grid; gap: 10px; min-width: 0; }
+#detalle-novedad.office-side-panel {
+  --control: #fff;
+  --border: #d6dce0;
+  --foreground: #172126;
+  --muted-foreground: #47565e;
+  background: #fff;
+  color: var(--foreground);
+  color-scheme: light;
+}
+#detalle-novedad.office-side-panel > header { background: #fff; border-bottom: 1px solid var(--border); }
+#detalle-novedad :is(.muted, .novelty-facts dt) { color: var(--muted-foreground); }
+#detalle-novedad .novelty-effi-details .text-link { color: #165565; text-decoration: underline; }
 .novelty-effi-details > :is(section,details) { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--control); }
 .novelty-effi-details h3, .novelty-effi-details summary { font-size: 14px; font-weight: 750; }
 .novelty-effi-details summary { cursor: pointer; min-height: 24px; }

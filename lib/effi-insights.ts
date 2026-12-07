@@ -5,7 +5,7 @@ import { normalizeGuide } from "./logistics-sync";
 import { monitoredStates } from "./carrier-metrics";
 import { addDays, bogotaDate } from "./format";
 import { effiRecipient, formatEffiGuideDetail, selectEffiGuide } from "./effi-guide-detail";
-import { canSolveEffiNovelty, confirmedEffiSolutions, normalizeEffiNovelty, normalizeEffiSolution, noveltyId, readEffiSolutionReceipt,
+import { canSolveEffiNovelty, confirmedEffiSolutions, effiSolutionCatalog, normalizeEffiNovelty, normalizeEffiSolution, noveltyId, readEffiSolutionReceipt,
   type EffiNovelty, type effiSolutionPayload } from "./effi-novelty";
 
 import { effiHeaders as headers, fetchReturnIndicator, metric, textValue as string } from "./effi-return-indicator";
@@ -302,17 +302,19 @@ export async function effiNoveltyByKey(key: string, number: string) {
 }
 
 export async function effiNoveltyHistory(item: EffiNovelty) {
-  const { rows } = await getEffi("gestion_novedad_guia_transporte", { id: item.id }, 1, 100);
+  const rows = await listEffi("gestion_novedad_guia_transporte", { id: item.id }, true);
   return rows.filter((row) => string(row.empresa) === item.company && string(row.id) === item.id &&
     string(row.guia_novedad) === item.number).map(normalizeEffiSolution).sort((a, b) => b.at.localeCompare(a.at));
 }
 
 export async function effiNoveltyOptions(item: EffiNovelty, today: string) {
   if (!canSolveEffiNovelty(item)) return [];
-  const { rows } = await getEffi("gestion_novedad_guia_transporte", {
-    desde: addDays(today, -180), hasta: today + " 23:59:59", est_gestion: "2",
+  const catalog = effiSolutionCatalog(item);
+  if (catalog) return catalog;
+  const rows = await listEffi("gestion_novedad_guia_transporte", {
+    desde: "2020-01-01", hasta: addDays(today, 1) + " 04:59:59",
     transportadora_efficommerce: item.carrierId, id_novedad: item.reasonId,
-  }, 1, 100);
+  }, true);
   return confirmedEffiSolutions(rows, item);
 }
 

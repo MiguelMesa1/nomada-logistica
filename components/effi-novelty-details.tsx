@@ -1,6 +1,6 @@
 import { EffiNoveltySolutionForm } from "./effi-novelty-solution-form";
 import { effiNoveltyByKey, effiNoveltyHistory, effiNoveltyOptions } from "@/lib/effi-insights";
-import { canSolveEffiNovelty, type EffiNovelty } from "@/lib/effi-novelty";
+import { canSolveEffiNovelty, effiSolutionCatalog, type EffiNovelty } from "@/lib/effi-novelty";
 import { addDays, bogotaDate } from "@/lib/format";
 
 const datetime = new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" });
@@ -90,8 +90,11 @@ export async function EffiNoveltyDetails({ noveltyKey, guide, writable }: { nove
     </details>
     <section aria-label="Enviar gestión a Effi">
       <h3>Gestionar en Effi</h3>
-      {eligible && solutions?.length ? <EffiNoveltySolutionForm noveltyKey={item.key} guide={item.number} count={item.managementCount}
-        options={solutions} dates={{ min: addDays(today, 1), max: addDays(today, 5) }} recipient={item.recipient} /> :
+      {eligible && solutions?.length ? <>
+        {!effiSolutionCatalog(item) ? <p className="muted">Opciones verificadas en el historial para este motivo y transportadora. Si falta una opción, selecciónala directamente en Effi.</p> : null}
+        <EffiNoveltySolutionForm noveltyKey={item.key} guide={item.number} count={item.managementCount}
+          options={solutions} dates={{ min: addDays(today, 1), max: addDays(today, 5) }} recipient={item.recipient} />
+      </> :
         <p className="muted">{!writable ? "Esta novedad está asignada a otra persona." : !eligible ? "El estado actual de Effi no admite una nueva solución." :
           solutions ? "Todavía no hay opciones verificadas para este motivo y transportadora. Gestiona este caso en Effi." :
           "No se pudieron consultar las opciones. Vuelve a cargar el detalle."}</p>}

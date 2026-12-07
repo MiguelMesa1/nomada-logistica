@@ -778,6 +778,9 @@ details[open] > summary .log-chevron { transform: rotate(180deg); }
   white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .assistant-bubble-bot { background: #302f2a; color: #f6f4ec; border-radius: 16px 16px 16px 5px; }
 .assistant-bubble-user { justify-self: end; background: #eee135; color: #171609; border-radius: 16px 16px 5px 16px; }
+.assistant-examples { display: flex; flex-wrap: wrap; gap: 5px; }
+.assistant-examples button { min-height: 34px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 9px; color: var(--foreground); background: var(--control); font-size: 12px; text-align: left; }
+.assistant-examples button:is(:hover, :focus-visible) { border-color: var(--primary); color: var(--primary); }
 .assistant-typing { display: grid; place-items: center; min-height: 34px; padding-inline: 13px; }
 .assistant-typing-dots { display: flex; gap: 5px; }
 .assistant-typing-dots i { width: 6px; height: 6px; border-radius: 50%; background: #e9dfaa; animation: logybot-typing 1.2s ease-in-out infinite; }
@@ -1381,6 +1384,12 @@ details[open] > summary .log-chevron { transform: rotate(180deg); }
 .novelty-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 130px),1fr)); gap: 9px 12px; margin: 9px 0; }
 .novelty-facts dt { color: var(--muted-foreground); font-size: 11px; }
 .novelty-facts dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-size: 13px; }
+.novelty-inline-facts { grid-column: 1 / -1; display: grid; gap: 9px; width: 100%; min-width: 0; }
+.novelty-inline-facts > section { min-width: 0; padding: 9px 11px; border: 1px solid var(--border); border-radius: 9px; background: var(--control); }
+.novelty-inline-facts h3 { font-size: 13px; font-weight: 750; }
+.novelty-inline-facts .novelty-facts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr)); margin-bottom: 0; }
+.novelty-inline-note { overflow-wrap: anywhere; white-space: pre-wrap; font-size: 13px; }
+.novelty-inline-note strong { display: block; margin-bottom: 3px; }
 .novelty-solution-history { display: grid; gap: 8px; margin-top: 8px; padding: 0; list-style: none; }
 .novelty-solution-history li { padding: 8px; border: 1px solid var(--border); border-radius: 8px; }
 .destination-effectiveness ul { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }

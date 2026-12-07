@@ -73,18 +73,18 @@ export const assistantGuideRows = unstable_cache(async (type: "entregas" | "devu
   }).map((g) => ({ ciudad: g.city, transportadora: g.carrier, estado: guideStatus[g.state] || g.status }));
 }, ["logybot-guias-periodo-v1"], { revalidate: 300 });
 
-export const assistantNovelties = unstable_cache(async (from: string, to: string) => {
+export const assistantNovelties = unstable_cache(async (from: string, to: string, state = "1") => {
   const empresa = process.env.EFFI_COMPANY_ID ?? "";
   if (!/^\d+$/.test(empresa)) throw new Error("Effi sin configurar");
   const rows = await listEffi("novedad_guia_transporte", { empresa, desde: from, hasta: addDays(to, 1) + " 04:59:59",
-    vigente: "1", t_novedad: "2", est_novedad: "1" }, true);
+    vigente: "1", t_novedad: "2", est_novedad: state }, true);
   return rows.filter((r) => {
-    if (string(r.empresa) !== empresa || string(r.est_novedad) !== "1") return false;
+    if (string(r.empresa) !== empresa || string(r.est_novedad) !== state) return false;
     const raw = string(r.fecha_trans).replace(" ", "T").replace(/^(.*T[\d:.]+)$/, "$1Z");
     const date = bogotaDate(new Date(raw));
     return date >= from && date <= to;
   }).map((r) => ({ ciudad: string(r.nombre_ciudad_destinatario), transportadora: string(r.nombre_transportadora_efficommerce) || string(r.nombre_transportadora), motivo: string(r.nombre_novedad) }));
-}, ["logybot-novedades-periodo-v1"], { revalidate: 180 });
+}, ["logybot-novedades-periodo-v2"], { revalidate: 180, tags: [effiNoveltyCacheTag] });
 
 export const assistantRelations = unstable_cache(async (from: string, to: string) => {
   const company = process.env.EFFI_COMPANY_ID ?? "";
@@ -280,13 +280,17 @@ export const effiTrackingOrigin = unstable_cache(async (id: string) =>
   (await findEffiTrackingGuide(id, "", AbortSignal.timeout(2500)))?.origin ?? "",
 ["effi-seguimiento-origen-v1"], { revalidate: 300, tags: [effiTrackingCacheTag] });
 
-export const effiNovelties = unstable_cache(async (today: string, page: number, state = "1") => {
+export async function readEffiNovelties(today: string, page: number, state: string, showDetails = false) {
   const from = addDays(today, -6);
   const result = await getEffi("novedad_guia_transporte", { desde: from, hasta: today + " 23:59:59", vigente: "1", t_novedad: "2", est_novedad: state }, page);
   return { ...result, from, rows: result.rows.filter((r) => string(r.empresa) === process.env.EFFI_COMPANY_ID).map(normalizeEffiNovelty)
-    .map(({ key, number, reason, at, carrier, recipient, stateLabel, lastManagement, managementCount }) =>
-      ({ key, number, reason, at, carrier, city: recipient.city, stateLabel, lastManagement, managementCount })) };
-}, ["effi-novedades-estado-v2"], { revalidate: 90, tags: [effiNoveltyCacheTag] });
+    .map((item) => ({ key: item.key, number: item.number, reason: item.reason, at: item.at, carrier: item.carrier,
+      city: item.recipient.city, stateLabel: item.stateLabel, lastManagement: item.lastManagement, managementCount: item.managementCount,
+      details: showDetails ? item : null })) };
+}
+
+export const effiNovelties = unstable_cache((today: string, page: number, state: string) => readEffiNovelties(today, page, state),
+  ["effi-novedades-estado-v3"], { revalidate: 90, tags: [effiNoveltyCacheTag] });
 
 export async function effiNoveltyByKey(key: string, number: string) {
   const [branch, id, extra] = key.split(":");

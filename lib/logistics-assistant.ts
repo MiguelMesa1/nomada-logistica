@@ -12,7 +12,7 @@ const logisticsTopics = {
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 const procedureTopics = {
-  alertas: /\b(?:alertas?|sin movimiento|entregas? vencidas?|recogidas?)\b/,
+  alertas: /\b(?:alertas?|sin movimiento|entregas? vencidas?)\b/,
   pqrs: /\b(?:pqrs|movimientos? trans|radicados?)\b/,
   errores: /\b(?:errores? de (?:empaque|bodega))\b/,
   oficina: /\b(?:oficina|retiros?)\b/,
@@ -22,16 +22,27 @@ const procedureTopics = {
   cambios: /\b(?:cambios?(?: de producto)?)\b/,
   seguimiento: /\b(?:guias?|rastreo|seguimiento|expediente)\b/,
   destinos: /\b(?:destinos?|contra ?entrega|recaudo|cobertura)\b/,
-  novedades: /\b(?:novedades?|incidencias?)\b/,
+  novedades: /\b(?:novedad(?:es)?|incidencias?)\b/,
   devoluciones: /\b(?:devolucion(?:es)?|devueltas?)\b/,
   guias: /\b(?:despachos?|envios?)\b/,
 } satisfies Partial<Record<Module, RegExp>>;
 
 export function logybotProcedure(question: string) {
   const text = plain(question);
-  if (!/\b(?:como(?!\s+(?:va|vamos|estamos)\b)|donde|en que (?:parte|modulo)|pasos para|que significa|para que sirve)\b/.test(text)) return null;
+  if (!/\b(?:como(?!\s+(?:va|vamos|estamos)\b)|donde|en que (?:parte|modulo)|pasos para|que significa|para que sirve|diferencia)\b/.test(text)) return null;
   const matches = (Object.keys(procedureTopics) as (keyof typeof procedureTopics)[]).filter((module) => procedureTopics[module].test(text));
   return matches.find((module) => module !== "seguimiento") ?? matches[0] ?? null;
+}
+
+export function logybotProcedureAnswer(module: keyof typeof logisticsProcedures, question: string) {
+  const text = plain(question);
+  if (module === "alertas" && /\bdiferencia\b/.test(text))
+    return "Sin movimiento mide cuánto lleva una guía sin actividad en Effi. Entregas vencidas identifica las guías cuya fecha de entrega ya pasó. Una guía puede aparecer en ambas bandejas.";
+  if (module === "novedades" && /\b(?:gestion\w*|solucion\w*|estado|resolver|enviar)\b/.test(text))
+    return "En Novedades Effi, abre Revisar novedad y busca Gestionar en Effi. Elige una solución disponible y escribe la descripción obligatoria. Si es una reentrega, completa fecha, destinatario, dirección y teléfonos. El estado se actualiza con la confirmación de Effi.";
+  if (module === "tareas" && /\b(?:completadas?|historial|terminadas?)\b/.test(text))
+    return "En Tareas diarias, las tarjetas terminadas se ven en la columna Completadas durante el día en que se terminan y hasta su vencimiento. Después aparecen en la sección Completadas, junto a Tablero, con su fecha de finalización.";
+  return logisticsProcedures[module];
 }
 
 export function inferLogisticsTopic(question: string) {

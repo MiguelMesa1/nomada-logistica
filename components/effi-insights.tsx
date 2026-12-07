@@ -8,7 +8,7 @@ import { caseOwner, CaseStatus, ManagementArchiveTools } from "@/components/case
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TrackingJourney, type TrackingEvent } from "@/components/tracking-journey";
-import { EffiNoveltyDetails, effiNoveltyDate } from "@/components/effi-novelty-details";
+import { EffiNoveltyDetails, EffiNoveltyInlineFacts, effiNoveltyDate } from "@/components/effi-novelty-details";
 import { effiNoveltyStates } from "@/lib/effi-novelty";
 import { effiDispatches, effiGuideHistory, effiTrackingOrigin, returnIndicator } from "@/lib/effi-insights";
 import { effiPeriod, effiRange, readReturnSnapshot } from "@/lib/effi-return-snapshots";
@@ -307,13 +307,15 @@ export async function EffiOperations({ kind, today, query, showCases, showTracki
   const managed = personal || closed;
   const chosenState = query.get("estadoEffi") ?? "";
   const effiState = !managed && !inShift && Object.hasOwn(effiNoveltyStates, chosenState) ? chosenState : "1";
+  const showEffiDetails = showCases && !inShift;
   const personalSearch = inShift ? "" : query.get("buscarCaso")?.trim().slice(0, 120) ?? "";
   const archivePage = Math.min(10000, Math.max(1, Math.trunc(Number(query.get("paginaFinalizados"))) || 1));
   const names = new Map(users.map(({ id, name }) => [id, name]));
   const selectedId = query.get("novedadCaso");
   const newCase = showCases && query.get("nuevaNovedad") === "1";
   const [data, mine, focused, archive] = await Promise.all([
-    !managed ? (personalSearch ? searchReportedNovelties(today, page, personalSearch, effiState) : reportedNovelties(today, page, effiState)).catch(() => null) : null,
+    !managed ? (personalSearch ? searchReportedNovelties(today, page, personalSearch, effiState, showEffiDetails) :
+      reportedNovelties(today, page, effiState, showEffiDetails)).catch(() => null) : null,
     showCases && personal ? logisticsNoveltyCases(profile.id, noveltyMarkers) : [],
     showCases && selectedId ? logisticsRecords(["pqrs"], { recordId: selectedId }) : [],
     showCases && closed ? logisticsFinishedCases("pqrs", archivePage, personalSearch, noveltyMarkers) : null,
@@ -397,6 +399,7 @@ export async function EffiOperations({ kind, today, query, showCases, showTracki
               href={location({ novedad: row.key, novedadGuia: row.number }, "detalle-novedad")}>Revisar novedad</Link> : null}
             {inShift ? <ShiftNoticeButton type="novedades" notice={noticeKey(row)} seen={viewed} page={page} /> : null}
           </div>
+          {row.details ? <EffiNoveltyInlineFacts item={row.details} /> : null}
         </li>;
       })}</ul> : <p className="empty">{data ? "No hay reportes que coincidan en esta página." : "No se pudo consultar Effi. Intenta de nuevo."}</p>}
       {data && (page > 1 || page < Math.min(data.pages, 1000)) ? <div className="log-links operation-pagination">

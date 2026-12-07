@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { effiRecipient, formatEffiGuideDetail, selectEffiGuide } from "../lib/effi-guide-detail.ts";
-import { inferLogisticsTopic, logisticsOnlyReply, logisticsQuestionMonth, logybotProcedure, readLogybotAnswer } from "../lib/logistics-assistant.ts";
+import { inferLogisticsTopic, logisticsOnlyReply, logisticsQuestionMonth, logybotProcedure, logybotProcedureAnswer, readLogybotAnswer } from "../lib/logistics-assistant.ts";
 import { logybotClarification, simpleReport } from "../lib/logybot-simple-report.ts";
 
 test("Logybot distingue procedimientos, devoluciones y aclaraciones sin depender del modelo externo", () => {
   assert.equal(logybotProcedure("¿Dónde veo las tareas completadas?"), "tareas");
   assert.equal(logybotProcedure("¿Cómo registro una guía en oficina?"), "oficina");
   assert.equal(logybotProcedure("¿Cuántas devoluciones hubo ayer?"), null);
+  assert.equal(logybotProcedure("¿Cómo gestiono una novedad?"), "novedades");
+  assert.match(logybotProcedureAnswer("novedades", "¿Cómo gestiono una novedad?"), /descripción obligatoria/);
   const today = "2026-12-04";
   const devoluciones = simpleReport("¿Cuántas devoluciones hubo ayer?", today);
   assert.equal(typeof devoluciones === "object" && devoluciones?.tipo, "devueltas");

@@ -2,7 +2,7 @@ import { assistantDispatchRows, assistantGuideRows, assistantNovelties, assistan
 import { monitoredStates } from "./carrier-metrics";
 import { guideDispatchDate, guideStatus } from "./logistics";
 import { logisticsData, reportWorkStates } from "./logistics-store";
-import { formatReport, type ReportPlan, type ReportRow } from "./logybot-reports";
+import { formatReport, noveltyReportStates, type ReportPlan, type ReportRow } from "./logybot-reports";
 import { demo } from "./store";
 
 export async function answerReport(plan: ReportPlan) {
@@ -17,6 +17,8 @@ export async function answerReport(plan: ReportPlan) {
   }
   let rows: ReportRow[];
   if (demo) {
+    if (tipo === "novedades" && plan.estado && noveltyReportStates[plan.estado] !== "1")
+      return "La demostración no incluye historial de novedades en el estado «" + plan.estado + "».";
     const { guides } = await logisticsData([], { guides: true });
     const inRange = (d: string) => d >= desde && d <= hasta;
     const selected = guides.filter((g) => {
@@ -41,8 +43,13 @@ export async function answerReport(plan: ReportPlan) {
   } else if (tipo === "abiertas") rows = (await openCarrierGuides(hasta)).map((g) => ({ ciudad:g.city,transportadora:g.carrier,estado:guideStatus[g.state] }));
   else if (tipo === "envios") rows = (await monthlyCarrierGuides(desde,hasta)).map((g) => ({ciudad:g.city,transportadora:g.carrier,estado:guideStatus[g.state]}));
   else if (tipo === "despachadas") rows = await assistantDispatchRows(desde,hasta);
-  else if (tipo === "novedades") rows = await assistantNovelties(desde,hasta);
-  else if (tipo === "relaciones") rows = await assistantRelations(desde,hasta);
+  else if (tipo === "novedades") {
+    const states = plan.grupo === "estado" && !plan.estado ? Object.entries(noveltyReportStates) :
+      [[plan.estado || "Pendiente de solución", noveltyReportStates[plan.estado] ?? "1"]];
+    const grouped = await Promise.all(states.map(async ([estado, id]) =>
+      (await assistantNovelties(desde, hasta, id)).map((row) => ({ ...row, estado }))));
+    rows = grouped.flat();
+  } else if (tipo === "relaciones") rows = await assistantRelations(desde,hasta);
   else rows = await assistantGuideRows(tipo,desde,hasta);
   return formatReport(plan, rows, demo ? "Demostración" : "Effi");
 }

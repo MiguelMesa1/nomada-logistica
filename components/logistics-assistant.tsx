@@ -6,15 +6,24 @@ import { Send, X } from "lucide-react";
 import { askLogisticsAssistant } from "@/app/logistics-assistant-actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { canAccess, type LogisticsRole, type Module } from "@/lib/logistics";
 
-type Chat = { turns: { question: string; answer: string }[]; error?: string };
+type Chat = { turns: { question: string; answer: string }[]; context?: string; error?: string };
 const emptyChat: Chat = { turns: [] };
+const examples: readonly [Module, string][] = [
+  ["novedades", "¿Cuántas novedades pendientes hay?"],
+  ["oficina", "¿Cuántas guías están pendientes de retiro en oficina?"],
+  ["destinos", "Entregas de ayer por transportadora"],
+  ["guias", "Despachos de esta semana"],
+  ["destinos", "¿Cómo consulto la cobertura contraentrega?"],
+  ["destinos", "Envíos a Bogotá en el mes pasado"],
+];
 
 function LogybotAvatar({ size }: { size: number }) {
   return <Image className="logybot-avatar" src="/nomada-avatar.webp" alt="" width={size} height={size} unoptimized />;
 }
 
-export function LogisticsAssistant({ enabled, floating = false, inHeader = false }: { enabled: boolean; floating?: boolean; inHeader?: boolean }) {
+export function LogisticsAssistant({ enabled, role, floating = false, inHeader = false }: { enabled: boolean; role: LogisticsRole; floating?: boolean; inHeader?: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const launchButton = useRef<HTMLButtonElement>(null);
@@ -22,11 +31,11 @@ export function LogisticsAssistant({ enabled, floating = false, inHeader = false
   const thread = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState("");
   const [chat, send, pending] = useActionState(async (previous: Chat, form: FormData): Promise<Chat> => {
-    form.set("previous", previous.turns.at(-1)?.question ?? "");
+    form.set("previous", previous.context ?? "");
     const reply = await askLogisticsAssistant(form);
-    if (!reply.question || !reply.answer) return { turns: previous.turns, error: reply.error };
+    if (!reply.question || !reply.answer) return { ...previous, error: reply.error };
     setDraft("");
-    return { turns: [...previous.turns, { question: reply.question, answer: reply.answer }] };
+    return { turns: [...previous.turns, { question: reply.question, answer: reply.answer }], context: reply.context ?? reply.question };
   }, emptyChat);
   useEffect(() => {
     if (floating && open) closeButton.current?.focus();
@@ -73,6 +82,10 @@ export function LogisticsAssistant({ enabled, floating = false, inHeader = false
     </div>
     {enabled ? <form className="assistant-form" action={send}>
       {!pending && chat.error ? <p className="warning" role="alert">{chat.error}</p> : null}
+      {!pending && !chat.turns.length && !draft ? <div className="assistant-examples" aria-label="Preguntas de ejemplo">
+        {examples.filter(([module]) => canAccess(role, module)).slice(0, 3).map(([, example]) => <button key={example} type="button"
+          onClick={(event) => { setDraft(example); event.currentTarget.form?.querySelector("textarea")?.focus(); }}>{example}</button>)}
+      </div> : null}
       <div className="assistant-composer">
         <label className="sr-only" htmlFor={id + "-pregunta"}>Pregunta</label>
         <textarea id={id + "-pregunta"} name="question" rows={2} maxLength={500} required readOnly={pending} value={draft}

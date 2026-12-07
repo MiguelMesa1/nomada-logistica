@@ -1,6 +1,6 @@
 import { EffiNoveltySolutionForm } from "./effi-novelty-solution-form";
 import { effiNoveltyByKey, effiNoveltyHistory, effiNoveltyOptions } from "@/lib/effi-insights";
-import { canSolveEffiNovelty } from "@/lib/effi-novelty";
+import { canSolveEffiNovelty, type EffiNovelty } from "@/lib/effi-novelty";
 import { addDays, bogotaDate } from "@/lib/format";
 
 const datetime = new Intl.DateTimeFormat("es-CO", { dateStyle: "short", timeStyle: "short", timeZone: "America/Bogota" });
@@ -19,6 +19,48 @@ function Facts({ rows }: { rows: [string, string][] }) {
     <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>;
 }
 
+const place = (...values: string[]) => values.filter(Boolean).join(", ");
+
+function guideFacts(item: EffiNovelty): [string, string][] {
+  return [
+    ["ID de guía en Effi", item.guide.id], ["Guía inicial", item.guide.initial], ["Guía de devolución", item.guide.returned],
+    ["Estado de la guía", item.guide.state], ["Vigencia", item.guide.active === "1" ? "Vigente" : item.guide.active === "0" ? "Anulada" : ""],
+    ["Creación de la guía", effiNoveltyDate(item.guide.created)], ["En proceso desde", effiNoveltyDate(item.guide.processing)],
+    ["Sucursal", item.guide.branch], ["Centro de costos", item.guide.costCenter], ["Ubicación de venta", item.guide.saleLocation],
+    ["Servicio", item.guide.service], ["Transportadora de la guía", item.guide.carrier], ["Forma de pago", item.guide.payment],
+    ["Flete", currency(item.guide.freight)], ["Valor declarado", currency(item.guide.declared)], ["Recaudo", currency(item.guide.cod)], ["Contenido", item.guide.content],
+  ];
+}
+
+function contactFacts(item: EffiNovelty): [string, string][] {
+  return [
+    ["Destinatario", item.recipient.name], ["Destino", place(item.recipient.city, item.recipient.region, item.recipient.country)],
+    ["Dirección de entrega", item.recipient.address], ["Teléfonos del destinatario", item.recipient.phones],
+    ["Remitente", item.sender.name], ["Origen", place(item.sender.city, item.sender.region, item.sender.country)],
+    ["Dirección de origen", item.sender.address], ["Teléfonos del remitente", item.sender.phones],
+  ];
+}
+
+function NoveltyPhoto({ href }: { href: string }) {
+  return href ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-link">Ver foto de la novedad</a> : null;
+}
+
+export function EffiNoveltyInlineFacts({ item }: { item: EffiNovelty }) {
+  return <div className="novelty-inline-facts" aria-label="Información de la novedad">
+    <section aria-label="Reporte de Effi">
+      {item.clarification ? <p className="novelty-inline-note"><strong>Aclaración</strong> {item.clarification}</p> : null}
+      <Facts rows={[
+        ["ID de novedad", item.id], ["Tipo", item.typeLabel], ["Guía reportada", item.initial ? "Inicial" : "De devolución"],
+        ["Registrada en Effi", effiNoveltyDate(item.recorded)], ["Solucionada", effiNoveltyDate(item.solved)],
+        ["Gestiones", item.managementCount], ["Responsable del reporte", item.responsible],
+      ]} />
+      <NoveltyPhoto href={item.photo} />
+    </section>
+    <section aria-label="Datos de la guía"><h3>Guía</h3><Facts rows={guideFacts(item)} /></section>
+    <section aria-label="Remitente y destinatario"><h3>Remitente y destinatario</h3><Facts rows={contactFacts(item)} /></section>
+  </div>;
+}
+
 export async function EffiNoveltyDetails({ noveltyKey, guide, writable }: { noveltyKey: string; guide: string; writable: boolean }) {
   const item = await effiNoveltyByKey(noveltyKey, guide).catch(() => null);
   if (!item) return <p role="status" className="warning">No se pudo confirmar el detalle de esta novedad en Effi.</p>;
@@ -28,7 +70,6 @@ export async function EffiNoveltyDetails({ noveltyKey, guide, writable }: { nove
     item.managementCount === "0" ? [] : effiNoveltyHistory(item).catch(() => null),
     eligible ? effiNoveltyOptions(item, today).catch(() => null) : [],
   ]);
-  const place = (...values: string[]) => values.filter(Boolean).join(", ");
   return <div className="novelty-effi-details">
     <section aria-label="Datos de la novedad en Effi">
       <h3>Estado en Effi</h3>
@@ -39,25 +80,13 @@ export async function EffiNoveltyDetails({ noveltyKey, guide, writable }: { nove
         ["Última gestión en Effi", effiNoveltyDate(item.lastManagement)], ["Solucionada", effiNoveltyDate(item.solved)],
         ["Gestiones", item.managementCount], ["Responsable del reporte", item.responsible],
       ]} />
-      {item.photo ? <a href={item.photo} target="_blank" rel="noopener noreferrer" className="text-link">Ver foto de la novedad</a> : null}
+      <NoveltyPhoto href={item.photo} />
     </section>
     <details><summary>Datos de la guía</summary>
-      <Facts rows={[
-        ["ID en Effi", item.guide.id], ["Guía inicial", item.guide.initial], ["Guía de devolución", item.guide.returned],
-        ["Estado de la guía", item.guide.state], ["Vigencia", item.guide.active === "1" ? "Vigente" : item.guide.active === "0" ? "Anulada" : ""],
-        ["Creación", effiNoveltyDate(item.guide.created)], ["En proceso desde", effiNoveltyDate(item.guide.processing)],
-        ["Sucursal", item.guide.branch], ["Centro de costos", item.guide.costCenter], ["Ubicación de venta", item.guide.saleLocation],
-        ["Servicio", item.guide.service], ["Transportadora de la guía", item.guide.carrier], ["Forma de pago", item.guide.payment],
-        ["Flete", currency(item.guide.freight)], ["Valor declarado", currency(item.guide.declared)], ["Recaudo", currency(item.guide.cod)], ["Contenido", item.guide.content],
-      ]} />
+      <Facts rows={guideFacts(item)} />
     </details>
     <details><summary>Remitente y destinatario</summary>
-      <Facts rows={[
-        ["Remitente", item.sender.name], ["Origen", place(item.sender.city, item.sender.region, item.sender.country)],
-        ["Dirección de origen", item.sender.address], ["Teléfonos del remitente", item.sender.phones],
-        ["Destinatario", item.recipient.name], ["Destino", place(item.recipient.city, item.recipient.region, item.recipient.country)],
-        ["Dirección de entrega", item.recipient.address], ["Teléfonos del destinatario", item.recipient.phones],
-      ]} />
+      <Facts rows={contactFacts(item)} />
     </details>
     <section aria-label="Enviar gestión a Effi">
       <h3>Gestionar en Effi</h3>

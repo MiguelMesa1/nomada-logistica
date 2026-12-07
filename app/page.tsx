@@ -208,7 +208,7 @@ async function loadLogisticsPage({ searchParams }: PageProps) {
       <h1>{module === "inicio" ? "Centro de operaciones" : labels[module]}</h1>
       <p className="muted">{descriptions[module]}</p>
     </div>{module === "inicio" ? <Image className="board-mascot" src="/nomada-tablero.webp" alt="" width={240} height={221} unoptimized loading="eager" /> : null}
-      {assistantInHeader && showAssistant ? <LogisticsAssistant key={profile.id} floating inHeader enabled={assistantEnabled} /> : null}
+      {assistantInHeader && showAssistant ? <LogisticsAssistant key={profile.id} role={profile.role} floating inHeader enabled={assistantEnabled} /> : null}
     </div>
     {Object.hasOwn(messages, notice) ? <p className="message" role="status">{messages[notice]}</p> : null}
     {content}
@@ -310,7 +310,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
         <OfficeReports today={date} query={query} syncAt={data.effi?.at} profile={profile} users={users} />
       </Suspense> : null}
     </> : null}
-    {!assistantInHeader && showAssistant ? <LogisticsAssistant key={profile.id} floating={module !== "asistente"} enabled={assistantEnabled} /> : null}
+    {!assistantInHeader && showAssistant ? <LogisticsAssistant key={profile.id} role={profile.role} floating={module !== "asistente"} enabled={assistantEnabled} /> : null}
     {recordView ? <WorkView module={recordView} data={data} users={users} profile={profile} query={query} recipient={recipient} today={date} /> : null}
     {module === "insumos" ? <StockView stock={data.stock} records={data.records} query={query} feedback={messages[notice]} /> : null}
     {module === "mapa" ? warehousePlan?.length

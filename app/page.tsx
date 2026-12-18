@@ -65,7 +65,7 @@ const messages: Record<string, string> = {
   archivo: evidenceError,
   saldo: "El movimiento supera el saldo disponible o el límite de inventario.", failed: "La fuente no respondió con datos válidos.",
   "insumo-creado": "Insumo creado.",
-  "insumo-editado": "Nombre del insumo actualizado.",
+  "insumo-editado": "Insumo actualizado.",
   "insumo-eliminado": "Insumo eliminado del inventario. Su historial permanece en el Kardex.",
   "insumo-nombre-existe": "Ya existe un insumo con ese nombre.",
   "insumo-no-disponible": "El insumo ya no está disponible o sus datos cambiaron. Revisa el saldo actual.",

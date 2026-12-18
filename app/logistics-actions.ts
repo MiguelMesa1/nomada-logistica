@@ -22,7 +22,7 @@ import { createLogisticsAccount } from "@/lib/logistics-accounts";
 import { logisticsProfile } from "@/lib/logistics-auth";
 import { changeLogisticsPassword } from "@/lib/logistics-passwords";
 import { canAccess, canManagePackingErrors, canSyncLogisticsSource, changeReasons, isNamedTaskAssignee, isOpenManagement, isReturnReason, profileNameMaxLength, roles, unclassifiedReturn, warehouseErrorReason, workflow, workPriorities, type Module, type WorkRecord } from "@/lib/logistics";
-import { changeRecord, claimManagement, changeUser, createStockItem, logisticsGuideById, logisticsRecords, removeStockItem, removeWorkRecord, renameStockItem, saveRecord, saveReturnReason, saveStock, saveTaskDetails, saveWarehouseZone, startManagement } from "@/lib/logistics-store";
+import { changeRecord, claimManagement, changeUser, createStockItem, editStockItem, logisticsGuideById, logisticsRecords, removeStockItem, removeWorkRecord, saveRecord, saveReturnReason, saveStock, saveTaskDetails, saveWarehouseZone, startManagement } from "@/lib/logistics-store";
 import { saveShiftNotice } from "@/lib/logistics-store";
 import { isNoveltyCase, linkedNoveltyCases, manualNoveltyMarker, noveltySourceLabel, reportedNovelties } from "@/lib/novelty-management";
 import { sourceIds, syncLogistics, type SourceId } from "@/lib/logistics-sync";
@@ -614,14 +614,15 @@ export async function stockMovement(form: FormData) {
   redirect(route("insumos", movement === "Egreso" ? "egreso-registrado" : "ingreso-registrado"));
 }
 
-export async function updateStockName(form: FormData) {
+export async function updateStockItem(form: FormData) {
   const actor = await requireModule("insumos");
   const id = field(form, "id");
   const name = field(form, "name");
+  const unit = field(form, "unit");
   if (!uuid.test(id)) redirect(route("insumos", "insumo-no-disponible"));
   const retry = "&operacion=editar&insumo=" + id;
-  if (!name || name.length > 100 || /\p{Cc}/u.test(name)) redirect(route("insumos", "invalido") + retry);
-  const result = await renameStockItem(id, name, actor);
+  if (!name || name.length > 100 || !unit || unit.length > 40 || /\p{Cc}/u.test(name + unit)) redirect(route("insumos", "invalido") + retry);
+  const result = await editStockItem(id, name, unit, actor);
   redirect(result === "saved" ? route("insumos", "insumo-editado") : result === "duplicate" ?
     route("insumos", "insumo-nombre-existe") + retry : route("insumos", "insumo-no-disponible"));
 }
@@ -630,11 +631,12 @@ export async function deleteStockItem(form: FormData) {
   const actor = await requireModule("insumos");
   const id = field(form, "id");
   const name = field(form, "name");
+  const unit = field(form, "unit");
   const balance = field(form, "balance");
-  if (!uuid.test(id) || !name || name.length > 100 || !/^\d{1,10}(?:\.\d{1,2})?$/.test(balance) || form.get("confirm") !== "yes") {
+  if (!uuid.test(id) || !name || name.length > 100 || !unit || unit.length > 40 || !/^\d{1,10}(?:\.\d{1,2})?$/.test(balance) || form.get("confirm") !== "yes") {
     redirect(route("insumos", "invalido"));
   }
-  const removed = await removeStockItem(id, name, balance, actor);
+  const removed = await removeStockItem(id, name, unit, balance, actor);
   redirect(route("insumos", removed ? "insumo-eliminado" : "insumo-no-disponible"));
 }
 

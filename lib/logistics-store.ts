@@ -743,6 +743,46 @@ export async function saveStock(id: string, movement: "Ingreso" | "Egreso", quan
   [id, delta, randomUUID(), movement, reason, actor.name, actor.id])).rowCount);
 }
 
+export async function renameStockItem(id: string, name: string, actor: LogisticsProfile): Promise<"saved" | "duplicate" | "missing"> {
+  if (demo) {
+    const data = fixture();
+    const item = data.stock.find((row) => row.id === id);
+    if (!item) return "missing";
+    if (data.stock.some((row) => row.id !== id && row.name === name)) return "duplicate";
+    item.name = name;
+    data.stock.sort((first, second) => first.name.localeCompare(second.name, "es-CO"));
+    data.audit.unshift({ actor: actor.name, action: "Renombró insumo", target: id + " · " + name, at: new Date().toISOString() });
+    return "saved";
+  }
+  try {
+    const result = await database().query(`with changed as (
+      update logistica.stock set name=$2 where id=$1 returning id,name
+    ) insert into logistica.audit(actor,action,target)
+    select $3,'Renombró insumo',id::text || ' · ' || name from changed`, [id, name, actor.id]);
+    return result.rowCount ? "saved" : "missing";
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "23505") return "duplicate";
+    throw error;
+  }
+}
+
+export async function removeStockItem(id: string, name: string, balance: string, actor: LogisticsProfile) {
+  if (demo) {
+    const data = fixture();
+    const item = data.stock.find((row) => row.id === id && row.name === name && row.quantity === Number(balance));
+    if (!item) return false;
+    data.stock = data.stock.filter((row) => row.id !== id);
+    data.audit.unshift({ actor: actor.name, action: "Eliminó insumo", target: id + " · " + item.name + " · Saldo: " + item.quantity + " " + item.unit, at: new Date().toISOString() });
+    return true;
+  }
+  return Boolean((await database().query(`with removed as (
+    delete from logistica.stock where id=$1 and name=$2 and quantity=$3::numeric
+    returning id,name,quantity,unit
+  ) insert into logistica.audit(actor,action,target)
+  select $4,'Eliminó insumo',id::text || ' · ' || name || ' · Saldo: ' || quantity::text || ' ' || unit from removed`,
+  [id, name, balance, actor.id])).rowCount);
+}
+
 export async function changeUser(id: string, name: string, access: { role: LogisticsProfile["role"]; extraRoles: LogisticsProfile["role"][] }, active: boolean, actor: LogisticsProfile) {
   return Boolean((await database().query(`with authorized as materialized (
     select id from logistica.users where id=$5::uuid and active and (role='administrador' or 'administrador'=any(extra_roles)) for update

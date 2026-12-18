@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Minus, Plus } from "lucide-react";
-import { registerStockItem, stockMovement } from "@/app/logistics-actions";
+import { Minus, Pencil, Plus, Trash2 } from "lucide-react";
+import { deleteStockItem, registerStockItem, stockMovement, updateStockName } from "@/app/logistics-actions";
 import { StockDialog, StockMovementFields } from "@/components/stock-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,11 +17,13 @@ export function StockView({ stock, records, query, feedback }: {
   const action = requested ?? (query.has("egreso") ? "egreso" : "");
   const withdrawal = action === "egreso";
   const creating = action === "crear";
+  const editing = action === "editar";
+  const deleting = action === "eliminar";
   const choices = withdrawal ? stock.filter((item) => item.quantity > 0) : stock;
   const itemId = query.get("insumo") ?? query.get("egreso");
   const picked = choices.find((item) => item.id === itemId);
   const canWithdraw = stock.some((item) => item.quantity > 0);
-  const title = creating ? "Crear insumo" : withdrawal ? "Registrar egreso" : "Registrar ingreso";
+  const title = editing ? "Editar nombre del insumo" : deleting ? "Eliminar insumo" : creating ? "Crear insumo" : withdrawal ? "Registrar egreso" : "Registrar ingreso";
 
   return <>
     <div className="stock-toolbar">
@@ -57,7 +59,15 @@ export function StockView({ stock, records, query, feedback }: {
                   </div>
                 </div>
                 <progress aria-label={"Saldo de " + item.name} value={item.quantity} max={maximum} />
-                <div className="stock-balance-line"><small>Mínimo {number(item.minimum)} {item.unit}{item.quantity === 0 ? " · Agotado" : tone === "low" ? " · Reponer" : ""}</small></div>
+                <div className="stock-balance-line stock-item-footer">
+                  <small>Mínimo {number(item.minimum)} {item.unit}{item.quantity === 0 ? " · Agotado" : tone === "low" ? " · Reponer" : ""}</small>
+                  <div className="stock-item-management">
+                    <Link className="text-link" href={stockPath + "&operacion=editar&insumo=" + item.id}
+                      aria-label={"Editar nombre de " + item.name} aria-haspopup="dialog" prefetch={false} scroll={false}><Pencil size={15} aria-hidden="true" />Editar</Link>
+                    <Link className="text-link stock-delete-link" href={stockPath + "&operacion=eliminar&insumo=" + item.id}
+                      aria-label={"Eliminar " + item.name} aria-haspopup="dialog" prefetch={false} scroll={false}><Trash2 size={15} aria-hidden="true" />Eliminar</Link>
+                  </div>
+                </div>
               </li>;
             })}
           </ul> : <p className="muted">Todavía no hay insumos registrados.</p>}
@@ -78,7 +88,7 @@ export function StockView({ stock, records, query, feedback }: {
         </CardContent>
       </Card>
     </div>
-    {creating || (action === "ingreso" || withdrawal) && choices.length ? <StockDialog key={action + (picked?.id ?? "")} title={title} closeHref={stockPath}>
+    {creating || (editing || deleting) && picked || (action === "ingreso" || withdrawal) && choices.length ? <StockDialog key={action + (picked?.id ?? "")} title={title} closeHref={stockPath}>
       {feedback ? <p role="status" className="message">{feedback}</p> : null}
       {creating ? <form action={registerStockItem} className="stock-entry-form" aria-label={title}>
         <label>Nombre<input name="name" maxLength={100} placeholder="Ej. Cajas M" required /></label>
@@ -86,6 +96,18 @@ export function StockView({ stock, records, query, feedback }: {
         <label>Cantidad inicial<input name="quantity" type="number" min="0" max="10000000" step="0.01" defaultValue="0" required /></label>
         <label>Stock mínimo<input name="minimum" type="number" min="0" max="10000000" step="0.01" defaultValue="0" required /></label>
         <Button type="submit">Crear insumo</Button>
+      </form> : editing && picked ? <form action={updateStockName} className="stock-entry-form" aria-label={title}>
+        <input type="hidden" name="id" value={picked.id} />
+        <label className="stock-entry-wide">Nombre<input name="name" maxLength={100} defaultValue={picked.name} required autoFocus /></label>
+        <Button type="submit">Guardar nombre</Button>
+      </form> : deleting && picked ? <form action={deleteStockItem} className="stock-entry-form stock-delete-form" aria-label={title}>
+        <input type="hidden" name="id" value={picked.id} />
+        <input type="hidden" name="name" value={picked.name} />
+        <input type="hidden" name="balance" value={picked.quantity.toFixed(2)} />
+        <p className="stock-entry-wide">Se eliminará <strong>{picked.name}</strong> del saldo actual. Su historial permanecerá en el Kardex.</p>
+        <p className="stock-entry-wide">Saldo actual <strong>{number(picked.quantity)} {picked.unit}</strong></p>
+        <Button type="submit" className="stock-delete-confirm" name="confirm" value="yes">Confirmar eliminación</Button>
+        <Link className={buttonVariants({ variant: "outline" })} href={stockPath} prefetch={false} scroll={false}>Cancelar</Link>
       </form> : <form action={stockMovement} className="stock-entry-form" aria-label={title}>
         <input type="hidden" name="movement" value={withdrawal ? "Egreso" : "Ingreso"} />
         <StockMovementFields items={choices} initial={picked?.id ?? ""} withdrawal={withdrawal} />

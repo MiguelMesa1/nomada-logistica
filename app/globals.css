@@ -391,6 +391,13 @@ tbody tr:focus-within { background-color: rgb(147 224 211 / 8%); }
 .stock-item-controls .button:disabled { opacity: .45; cursor: default; }
 .stock-balance-quantity { text-align: right; color: var(--stock-level); font-variant-numeric: tabular-nums; margin-right: 3px; }
 .stock-balance-line small, .stock-movements small, .stock-movements time { color: var(--muted-foreground); font-size: 12px; }
+.stock-item-footer { flex-wrap: wrap; }
+.stock-item-management { display: flex; gap: 12px; flex-wrap: wrap; margin-inline-start: auto; }
+.stock-item-management a { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; font-size: 12px; font-weight: 700; }
+.stock-item-management .stock-delete-link { color: #ffaaa4; }
+.stock-delete-form > .button { grid-column: auto; justify-self: stretch; }
+.stock-delete-form .stock-delete-confirm { background: #b83a42; color: #fff; border-color: #b83a42; }
+.stock-delete-form > p { overflow-wrap: anywhere; }
 .stock-balance-row progress { display: block; appearance: none; width: 100%; height: 6px; overflow: hidden; border: 0; border-radius: 5px; background: #111; color: var(--stock-level); }
 .stock-balance-row progress::-webkit-progress-bar { background: #111; }
 .stock-balance-row progress::-webkit-progress-value { background: var(--stock-level); }

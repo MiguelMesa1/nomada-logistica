@@ -46,7 +46,6 @@ export function WarehouseMap({ zones, editable, initialZone }: { zones: readonly
           {Object.entries(warehouseCategories).map(([key, label]) =>
             <li key={key} className={`warehouse-tone-${key}`}><i aria-hidden="true" />{label}</li>)}
         </ul>
-        <p className="muted">Distribución aproximada tomada del croquis.</p>
       </div>
       <aside className="warehouse-index" aria-label="Buscador y detalle de zonas">
         <label className="warehouse-search">

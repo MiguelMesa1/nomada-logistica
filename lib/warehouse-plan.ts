@@ -2,7 +2,7 @@ export const warehouseCategories = {
   operacion: "Operación",
   estantes: "Estantes",
   kits: "Kits y repuestos",
-  materiales: "Materiales y baja rotación",
+  materiales: "Insumos y baja rotación",
 } as const;
 
 export type WarehouseZone = {

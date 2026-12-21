@@ -4,7 +4,7 @@ import { localDispatchTotals } from "./effi-local-dispatch";
 import { normalizeGuide } from "./logistics-sync";
 import { monitoredStates } from "./carrier-metrics";
 import { addDays, bogotaDate } from "./format";
-import { effiRecipient, formatEffiGuideDetail, selectEffiGuide } from "./effi-guide-detail";
+import { effiRecipient, formatEffiGuideDetail, guidePackageFromEffi, selectEffiGuide, selectEffiRemissionPackage, type GuidePackageInfo } from "./effi-guide-detail";
 import { canSolveEffiNovelty, confirmedEffiSolutions, effiSolutionCatalog, normalizeEffiNovelty, normalizeEffiSolution, noveltyId, readEffiSolutionReceipt,
   type EffiNovelty, type effiSolutionPayload } from "./effi-novelty";
 
@@ -259,6 +259,23 @@ async function findEffiGuideRow(key: string, number: string, signal: AbortSignal
 export async function findEffiTrackingGuide(key: string, number: string, signal = AbortSignal.timeout(6500)) {
   const match = await findEffiGuideRow(key, number, signal);
   return match ? normalizeGuide(match.row, match.company) : null;
+}
+
+export async function findEffiTrackingSelection(key: string, number: string) {
+  const match = await findEffiGuideRow(key, number, AbortSignal.timeout(6500));
+  return match ? { guide: normalizeGuide(match.row, match.company), packageInfo: guidePackageFromEffi(match.row) } : null;
+}
+
+export async function effiGuidePackage(key: string) {
+  const match = await findEffiGuideRow(key, "", AbortSignal.timeout(6500));
+  return match ? guidePackageFromEffi(match.row) : null;
+}
+
+export async function effiRemissionPackage(reference: NonNullable<GuidePackageInfo["remission"]>) {
+  const company = process.env.EFFI_COMPANY_ID ?? "";
+  if (!/^\d+$/.test(company)) return null;
+  const { rows, total } = await getEffi("remision_v", { sucursal: reference.branch, id: reference.id }, 1, 15, AbortSignal.timeout(6500));
+  return selectEffiRemissionPackage(rows, total, company, reference);
 }
 
 export const effiTrackingDeparture = unstable_cache(async (relation: string) => {

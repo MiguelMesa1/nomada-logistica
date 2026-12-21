@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { effiRecipient, formatEffiGuideDetail, selectEffiGuide } from "../lib/effi-guide-detail.ts";
+import { effiRecipient, formatEffiGuideDetail, guidePackageFromEffi, selectEffiGuide, selectEffiRemissionPackage } from "../lib/effi-guide-detail.ts";
 import { inferLogisticsTopic, logisticsOnlyReply, logisticsQuestionMonth, logybotProcedure, logybotProcedureAnswer, readLogybotAnswer } from "../lib/logistics-assistant.ts";
 import { logybotClarification, simpleReport } from "../lib/logybot-simple-report.ts";
 
@@ -24,6 +24,21 @@ test("La ficha de oficina recupera los celulares disponibles sin completar un se
   });
   assert.deepEqual(effiRecipient({ telefonos_destinatario: "3000000012, 3000000012; 0" }), { name: "", phone: "3000000012", secondPhone: "" });
   assert.equal(effiRecipient({ telefonos_destinatario: "3000000012 3010000013" }).secondPhone, "3010000013");
+});
+
+test("El paquete muestra el destinatario y los artículos de la remisión exacta sin exponer precios", () => {
+  const row = { nombre_destinatario: "Cliente de prueba", contenido: "Repuestos", t_trans_ref: "4", sucursal_ref: "2", id_ref: "31", prefijo_ref: "RM" };
+  const info = guidePackageFromEffi(row);
+  assert.deepEqual(info, { recipient: "Cliente de prueba", content: "Repuestos", remission: { branch: "2", id: "31", prefix: "RM", number: "RM-31" } });
+  assert.equal(guidePackageFromEffi({ ...row, t_trans_ref: "1" }).remission, null);
+  const reference = info.remission!;
+  const remission = { sucursal: "2", id: "31", prefijo: "RM", id_transaccion: "RM-31", nombre_cliente: "Comprador", lista_detalles: [{ descripcion: "Kit", referencia: "K-1", cantidad: "2.00", p_venta: "100000" }] };
+  assert.deepEqual(selectEffiRemissionPackage([remission], 1, "17", reference), {
+    number: "RM-31", customer: "Comprador", items: [{ description: "Kit", reference: "K-1", quantity: "2.00" }],
+  });
+  assert.equal(selectEffiRemissionPackage([{ ...remission, sucursal: "3" }], 1, "17", reference), null);
+  assert.equal(selectEffiRemissionPackage([{ ...remission, empresa: "18" }], 1, "17", reference), null);
+  assert.equal(selectEffiRemissionPackage([remission], 2, "17", reference), null);
 });
 
 test("Logybot muestra una respuesta fija para preguntas fuera de logística", () => {

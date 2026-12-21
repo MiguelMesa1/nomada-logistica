@@ -14,6 +14,7 @@ import { ContactField, ManagementSubmission } from "@/components/management-hist
 import { caseOwner, CaseStatus } from "@/components/case-queues";
 import { PendingSubmit } from "@/components/pending-submit";
 import { WarehouseMap } from "@/components/warehouse-map";
+import { GuidePackageDetails } from "@/components/guide-package-details";
 import { destinationKey } from "@/lib/destination-coverage";
 import { boardGuideDeparture, canManageAssignedCase, guideStatusDuration, isTaskArea, taskAreaLabel, taskAreas, taskCompletedAt, taskCompletionStaysOnBoard } from "@/lib/logistics";
 import { guideStatusFilter, guideStatusOptions, type GuideModule, type GuidePage } from "@/lib/guide-page";
@@ -318,6 +319,9 @@ export function GuideView({ module, data, page, query, classifications, showTrac
     {!tracking && selected ? <Card className="log-guide-detail" id="expediente-guia" tabIndex={-1}>
       <CardHeader><div><CardTitle>Expediente {selected.number}</CardTitle><CardDescription>{selected.carrier || "Transportadora sin identificar"} · {selected.city || "Destino sin identificar"}</CardDescription></div><GuideBadge guide={selected} global={useGlobalStatus} boardDate={boardDate} /></CardHeader>
       <CardContent>
+        <Suspense key={selected.id} fallback={<p className="muted" role="status">Consultando datos del paquete…</p>}>
+          <GuidePackageDetails guide={selected} />
+        </Suspense>
         <dl className="guide-meta">{[
           [boardDate ? "Creación de la guía" : "Creación", stamp(selected.created)],
           [boardDate ? "Salida registrada" : "Salida", departure(selected) ? calendarDate(departure(selected)) : boardDate ? "Sin salida confirmada" : ""],

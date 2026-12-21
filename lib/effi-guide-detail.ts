@@ -2,6 +2,34 @@ import { textValue } from "./effi-return-indicator.ts";
 
 type Row = Record<string, unknown>;
 
+export function guidePackageFromEffi(row: Row) {
+  const read = (key: string) => textValue(row[key]).trim();
+  const branch = read("sucursal_ref"), id = read("id_ref"), prefix = read("prefijo_ref");
+  const remission = read("t_trans_ref") === "4" && /^\d{1,13}$/.test(branch) && /^\d{1,13}$/.test(id)
+    ? { branch, id, prefix, number: [prefix, id].filter(Boolean).join("-") } : null;
+  return { recipient: read("nombre_destinatario"), content: read("contenido"), remission };
+}
+
+export type GuidePackageInfo = ReturnType<typeof guidePackageFromEffi>;
+
+export function selectEffiRemissionPackage(rows: Row[], total: number, company: string, reference: NonNullable<GuidePackageInfo["remission"]>) {
+  const row = rows[0];
+  const read = (key: string) => textValue(row?.[key]).trim();
+  // This endpoint is scoped to the API key's company; its response may omit empresa.
+  if (total !== 1 || rows.length !== 1 || !row || (read("empresa") && read("empresa") !== company) ||
+    read("sucursal") !== reference.branch || read("id") !== reference.id ||
+    (reference.prefix && read("prefijo") !== reference.prefix) || !Array.isArray(row.lista_detalles)) return null;
+  const items = row.lista_detalles.flatMap((item: unknown) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const detail = item as Row;
+    const description = textValue(detail.descripcion).trim();
+    const sku = textValue(detail.referencia).trim();
+    const quantity = textValue(detail.cantidad).trim();
+    return description || sku ? [{ description, reference: sku, quantity: /^\d+(?:\.\d+)?$/.test(quantity) ? quantity : "" }] : [];
+  });
+  return { number: read("id_transaccion") || reference.number, customer: read("nombre_cliente"), items };
+}
+
 export function effiRecipient(row: Row) {
   const name = textValue(row.nombre_destinatario).trim();
   const entries = Array.isArray(row.telefonos_destinatario) ? row.telefonos_destinatario : [row.telefonos_destinatario];

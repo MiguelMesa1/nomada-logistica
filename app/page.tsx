@@ -8,7 +8,8 @@ import { EffiOperations, EffiReturns, ReturnReasonsPanel, TrackingTimeline } fro
 import { GuideAlerts } from "@/components/delivery-inboxes";
 import { ShiftInbox } from "@/components/shift-inbox";
 import { ChangeQueue } from "@/components/change-queue";
-import { effiDailyDispatches, effiGuideHistory, effiTrackingDeparture, findEffiTrackingGuide } from "@/lib/effi-insights";
+import { effiDailyDispatches, effiGuideHistory, effiTrackingDeparture, findEffiTrackingSelection } from "@/lib/effi-insights";
+import { GuidePackageDetails } from "@/components/guide-package-details";
 import { LogisticsAssistant } from "@/components/logistics-assistant";
 import { LogybotHistory } from "@/components/logybot-history";
 import { LogybotModelSettings } from "@/components/logybot-model-settings";
@@ -117,8 +118,8 @@ async function TrackingSelection({ selected, query, today, eventTypes, showPqrs,
   selected: Guide | null; query: URLSearchParams; today: string; eventTypes: string[]; showPqrs: boolean; effiAt?: string;
 }) {
   const search = query.get("buscar") ?? "";
-  const live = !demo ? await findEffiTrackingGuide(selected?.id ?? query.get("guia") ?? "", search.trim()).catch(() => undefined) : null;
-  const guide = live ?? selected;
+  const live = !demo ? await findEffiTrackingSelection(selected?.id ?? query.get("guia") ?? "", search.trim()).catch(() => undefined) : null;
+  const guide = live?.guide ?? selected;
   if (!guide && live === undefined) return <p className="message" role="status">No se pudo consultar Effi. Vuelve a buscar la guía en unos momentos.</p>;
   if (!guide) return <p className="message" role="status">No se encontró un expediente único. Verifica el número de guía o selecciónala en el listado.</p>;
   const records = logisticsRecords(eventTypes, { guideRefs: [guide.id, guide.number, guide.reference].filter(Boolean) });
@@ -128,6 +129,9 @@ async function TrackingSelection({ selected, query, today, eventTypes, showPqrs,
     ? effiTrackingDeparture(guide.dispatchRelation).catch(() => "") : Promise.resolve("");
   return <div className="tracking-detail" id="expediente-guia">
     {!demo && !live ? <p className="muted" role="status">Estado del último corte guardado. Effi no confirmó un estado más reciente.</p> : null}
+    <div className="tracking-package"><Suspense key={guide.id} fallback={<TrackingLoading>Consultando datos del paquete…</TrackingLoading>}>
+      <GuidePackageDetails guide={guide} initial={live?.packageInfo ?? null} />
+    </Suspense></div>
     <Suspense key={guide.id + ":" + (query.get("paginaEffi") ?? "1")} fallback={<TrackingLoading>Consultando el historial de Effi…</TrackingLoading>}>
       <TrackingTimeline guide={guide} today={today} records={records} query={query} recentHistory={recent} departure={departure} />
     </Suspense>

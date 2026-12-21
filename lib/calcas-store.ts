@@ -42,27 +42,30 @@ export async function calcaPhoto(id: string) {
   return (await database().query<{ photo: Buffer | null }>("select photo from logistica.calcas where id=$1", [id])).rows[0]?.photo ?? null;
 }
 
-export async function saveCalca(actor: LogisticsProfile, id: string | null, details: Details, quantity: number, photo: Buffer | null) {
+export async function saveCalca(actor: LogisticsProfile, id: string | null, details: Details, quantity: number, photo: Buffer | null, expectedQuantity: number | null = null) {
   if (!canManageCalcas(actor.role)) return false;
   if (demo) {
     const old = id ? fixture().get(id) : undefined;
     if (id && !old) return false;
+    if (old && expectedQuantity !== null && old.quantity !== expectedQuantity) return false;
     const key = id ?? randomUUID();
-    fixture().set(key, { ...details, id: key, quantity: old?.quantity ?? quantity,
+    fixture().set(key, { ...details, id: key, quantity: old && expectedQuantity === null ? old.quantity : quantity,
       photo: photo ?? old?.photo ?? null, photo_version: photo ? randomUUID() : old?.photo_version ?? null });
     return true;
   }
   const change = id ? `update logistica.calcas
     set name=$3,reference=$4,brand=$5,photo=coalesce($6::bytea,photo),
+      quantity=case when $8::integer is null then quantity else $7::integer end,
       photo_at=case when $6::bytea is null then photo_at else now() end,updated_at=now()
-    where id=$2 and exists(select 1 from authorized) returning id`
+    where id=$2 and ($8::integer is null or quantity=$8) and exists(select 1 from authorized) returning id,quantity`
     : `insert into logistica.calcas(id,name,reference,brand,photo,quantity,photo_at)
-    select $2,$3,$4,$5,$6,$7,case when $6::bytea is null then null else now() end from authorized returning id`;
+    select $2,$3,$4,$5,$6,$7,case when $6::bytea is null then null else now() end from authorized returning id,quantity`;
   const values: (string | Buffer | number | null)[] = [actor.id, id ?? randomUUID(), details.name, details.reference, details.brand, photo];
-  if (!id) values.push(quantity);
+  values.push(quantity);
+  if (id) values.push(expectedQuantity);
   const saved = await database().query(`with authorized as materialized (${authorized}), changed as (${change})
     insert into logistica.audit(actor,action,target)
-    select $1::uuid::text,'${id ? "Editó calca" : "Creó calca"}',id::text from changed`, values);
+    select $1::uuid::text,'${id ? "Editó calca" : "Creó calca"}',id::text || ' · Saldo ' || quantity::text from changed`, values);
   return Boolean(saved.rowCount);
 }
 
@@ -80,5 +83,21 @@ export async function adjustCalca(actor: LogisticsProfile, id: string, delta: nu
       and exists(select 1 from authorized) returning id,quantity
     ) insert into logistica.audit(actor,action,target)
     select $1::uuid::text,'Ajustó calcas (' || $3::text || ')',id::text || ' · Saldo ' || quantity::text from changed`, [actor.id,id,delta]);
+  return Boolean(result.rowCount);
+}
+
+export async function removeCalca(actor: LogisticsProfile, id: string, expectedQuantity: number) {
+  if (!canManageCalcas(actor.role)) return false;
+  if (demo) {
+    const item = fixture().get(id);
+    return !!item && item.quantity === expectedQuantity && fixture().delete(id);
+  }
+  const result = await database().query(`with authorized as materialized (${authorized}), removed as (
+    delete from logistica.calcas where id=$2 and quantity=$3
+      and exists(select 1 from authorized)
+    returning id,name,brand,reference,quantity
+  ) insert into logistica.audit(actor,action,target)
+    select $1::uuid::text,'Eliminó calca',concat_ws(' · ',id::text,name,brand,nullif(reference,''),'Saldo ' || quantity::text)
+    from removed`, [actor.id,id,expectedQuantity]);
   return Boolean(result.rowCount);
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ImagePlus, Pencil, Plus, Search } from "lucide-react";
-import { CalcaControls, CalcaEditor } from "./calcas-controls";
+import { ImagePlus, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { CalcaControls, CalcaDelete, CalcaEditor } from "./calcas-controls";
 import { StockDialog } from "./stock-dialog";
 import { Button, buttonVariants } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
@@ -22,6 +22,7 @@ export async function CalcasView({ profile, query }: { profile: LogisticsProfile
   if (brand) params.set("marca",brand);
   const path = "/?" + params;
   const selected = editable ? items.find(item => item.id === query.get("editar")) : undefined;
+  const deleting = editable ? items.find(item => item.id === query.get("eliminar")) : undefined;
   const creating = editable && query.get("nuevo") === "1";
   return <>
     <Card className="calcas-toolbar">
@@ -45,7 +46,10 @@ export async function CalcasView({ profile, query }: { profile: LogisticsProfile
               <img loading="lazy" alt={"Foto de " + item.name} src={"/api/logistica/calcas/foto?id=" + item.id + "&v=" + encodeURIComponent(item.photo_version)}/>
             </a> : <div className="calca-picture calca-placeholder"><ImagePlus size={28}/></div>}
             <div className="calca-description"><span className="tag">{item.brand}</span><h3>{item.name}</h3>{item.reference ? <small className="muted">ID {item.reference}</small> : null}
-              {editable ? <Link href={path + "&editar=" + item.id} className="text-link"><Pencil size={14}/> Editar</Link> : null}
+              {editable ? <div className="stock-item-management">
+                <Link href={path + "&editar=" + item.id} className="text-link"><Pencil size={14}/> Editar</Link>
+                <Link href={path + "&eliminar=" + item.id} className="text-link stock-delete-link" aria-label={"Eliminar " + item.name}><Trash2 size={14}/> Eliminar</Link>
+              </div> : null}
             </div>
           </div>
           <div className="calca-quantity"><span>Existencias</span><strong>{number(item.quantity)}</strong><small className={item.quantity === 0 ? "log-badge log-badge-danger" : "muted"}>{item.quantity === 0 ? "Agotado" : "unidades"}</small></div>
@@ -55,5 +59,6 @@ export async function CalcasView({ profile, query }: { profile: LogisticsProfile
     </div>
     {!visible.length ? <Card><CardContent><p className="empty">{items.length ? "No hay referencias que coincidan con los filtros." : "Todavía no hay calcas registradas."}</p></CardContent></Card> : null}
     {creating || selected ? <StockDialog title={selected ? "Editar calca" : "Nueva calca"} closeHref={path}><CalcaEditor item={selected} models={brands}/></StockDialog> : null}
+    {deleting ? <StockDialog title="Eliminar calca" closeHref={path}><CalcaDelete item={deleting}/></StockDialog> : null}
   </>;
 }

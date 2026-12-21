@@ -33,6 +33,14 @@ test("Todos consultan calcas y solo Bodega y Administración pueden modificarlas
   assert.equal((await exports.listCalcas())[0].quantity,6);
   assert.equal(await exports.saveCalca(actor,"fixture",{...details,name:"Calca editada"},0,null),true);
   assert.equal((await exports.listCalcas())[0].quantity,6);
+  assert.equal(await exports.saveCalca(actor,"fixture",details,8,null,3),false);
+  assert.equal(await exports.saveCalca(actor,"fixture",details,8,null,6),true);
+  assert.equal((await exports.listCalcas())[0].quantity,8);
+  assert.equal(await exports.removeCalca(reader,"fixture",6),false);
+  assert.equal(await exports.removeCalca(actor,"fixture",3),false);
+  assert.equal(await exports.removeCalca(actor,"fixture",8),true);
+  assert.equal((await exports.listCalcas()).length,0);
+  assert.equal(await exports.removeCalca(actor,"fixture",6),false);
 });
 
 test("La cantidad exige unidades enteras y las fotos se validan y comprimen", async () => {

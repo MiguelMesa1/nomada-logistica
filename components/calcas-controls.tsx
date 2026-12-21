@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { adjustCalcaAction, saveCalcaAction } from "@/app/calcas-actions";
+import { adjustCalcaAction, removeCalcaAction, saveCalcaAction } from "@/app/calcas-actions";
 import { Button } from "@/components/ui/button";
 import type { Calca } from "@/lib/calcas-store";
 
@@ -33,9 +33,21 @@ export function CalcaEditor({ item, models }: { item?: Calca; models: string[] }
     </select></label>
     {custom ? <label>Nuevo modelo<input name="brand" maxLength={80} required placeholder="Nombre del modelo"/></label> : null}
     <label>ID (opcional)<input name="reference" maxLength={80} defaultValue={item?.reference} placeholder="Referencia interna"/></label>
-    {!item ? <label>Cantidad inicial<input type="number" name="quantity" min="0" max="10000000" step="1" defaultValue="0" required/></label> : null}
+    {item ? <input type="hidden" name="originalQuantity" value={item.quantity}/> : null}
+    <label>{item ? "Cantidad actual" : "Cantidad inicial"}<input type="number" name="quantity" min="0" max="10000000" step="1" defaultValue={item?.quantity ?? 0} required/></label>
     <label className="stock-entry-wide">{item?.photo_version ? "Cambiar foto" : "Foto de la calca"}<input type="file" name="photo" accept="image/jpeg,image/png,image/webp,image/heic"/></label>
     {message ? <p className="stock-entry-wide message" role="status">{message}</p> : null}
     <Button type="submit" disabled={pending}>{pending ? "Guardando…" : item ? "Guardar cambios" : "Crear referencia"}</Button>
+  </form>;
+}
+
+export function CalcaDelete({ item }: { item: Calca }) {
+  const [message, action, pending] = useActionState(removeCalcaAction,"");
+  return <form action={action} className="stock-entry-form stock-delete-form">
+    <input type="hidden" name="id" value={item.id}/>
+    <input type="hidden" name="quantity" value={item.quantity}/>
+    <p className="stock-entry-wide">Se eliminará <strong>{item.name}</strong>, su foto y el saldo de <strong>{item.quantity}</strong> unidades.</p>
+    {message ? <p className="stock-entry-wide message" role="status">{message}</p> : null}
+    <Button type="submit" className="stock-delete-confirm" name="confirm" value="yes" disabled={pending}>{pending ? "Eliminando…" : "Confirmar eliminación"}</Button>
   </form>;
 }

@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "./ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { canManageCalcas, type LogisticsProfile } from "@/lib/logistics";
 import { listCalcas } from "@/lib/calcas-store";
+import { initialCalcaModels } from "@/lib/calca-models";
 import { number } from "@/lib/format";
 
 const key = (value: string) => value.normalize("NFD").replace(/\p{M}/gu,"").toLocaleLowerCase("es-CO");
@@ -13,7 +14,7 @@ export async function CalcasView({ profile, query }: { profile: LogisticsProfile
   const items = await listCalcas();
   const editable = canManageCalcas(profile.role);
   const search = (query.get("buscar") ?? "").trim().slice(0,120), brand = query.get("marca") ?? "";
-  const brands = [...new Set(items.map(item => item.brand))].sort((a,b) => a.localeCompare(b,"es-CO"));
+  const brands = [...new Set<string>([...initialCalcaModels, ...items.map(item => item.brand)])];
   const visible = items.filter(item => (!brand || item.brand === brand) &&
     (!search || key([item.name,item.reference,item.brand].join(" ")).includes(key(search))));
   const params = new URLSearchParams({ modulo:"calcas" });
@@ -30,7 +31,7 @@ export async function CalcasView({ profile, query }: { profile: LogisticsProfile
       <CardContent><form action="/" className="calcas-filters">
         <input type="hidden" name="modulo" value="calcas"/>
         <label>Buscar<input type="search" name="buscar" defaultValue={search} placeholder="Nombre, ID o marca" maxLength={120}/></label>
-        <label>Marca<select name="marca" defaultValue={brand}><option value="">Todas las marcas</option>{brands.map(name => <option key={name}>{name}</option>)}</select></label>
+        <label>Marca / modelo<select name="marca" defaultValue={brand}><option value="">Todos los modelos</option>{brands.map(name => <option key={name}>{name}</option>)}</select></label>
         <Button type="submit" variant="outline"><Search size={16}/> Buscar</Button>
         {search || brand ? <Link href="/?modulo=calcas" className="text-link">Limpiar</Link> : null}
       </form></CardContent>
@@ -53,6 +54,6 @@ export async function CalcasView({ profile, query }: { profile: LogisticsProfile
       </Card>)}
     </div>
     {!visible.length ? <Card><CardContent><p className="empty">{items.length ? "No hay referencias que coincidan con los filtros." : "Todavía no hay calcas registradas."}</p></CardContent></Card> : null}
-    {creating || selected ? <StockDialog title={selected ? "Editar calca" : "Nueva calca"} closeHref={path}><CalcaEditor item={selected}/></StockDialog> : null}
+    {creating || selected ? <StockDialog title={selected ? "Editar calca" : "Nueva calca"} closeHref={path}><CalcaEditor item={selected} models={brands}/></StockDialog> : null}
   </>;
 }

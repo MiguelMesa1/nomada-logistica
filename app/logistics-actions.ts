@@ -21,8 +21,8 @@ import { prepareEvidence } from "@/lib/evidence";
 import { createLogisticsAccount } from "@/lib/logistics-accounts";
 import { logisticsProfile } from "@/lib/logistics-auth";
 import { changeLogisticsPassword } from "@/lib/logistics-passwords";
-import { canAccess, canManagePackingErrors, canSyncLogisticsSource, changeReasons, isNamedTaskAssignee, isOpenManagement, isReturnReason, profileNameMaxLength, roles, unclassifiedReturn, warehouseErrorReason, workflow, workPriorities, type Module, type WorkRecord } from "@/lib/logistics";
-import { changeRecord, claimManagement, changeUser, createStockItem, editStockItem, logisticsGuideById, logisticsRecords, removeStockItem, removeWorkRecord, saveRecord, saveReturnReason, saveStock, saveTaskDetails, saveWarehouseZone, startManagement } from "@/lib/logistics-store";
+import { canAccess, canManagePackingErrors, canSyncLogisticsSource, changeReasons, isNamedTaskAssignee, isOpenManagement, isPendingDispatch, isReturnReason, pendingDispatchReasonLimit, profileNameMaxLength, roles, unclassifiedReturn, warehouseErrorReason, workflow, workPriorities, type Module, type WorkRecord } from "@/lib/logistics";
+import { changeRecord, claimManagement, changeUser, createStockItem, editStockItem, logisticsGuideById, logisticsRecords, removeStockItem, removeWorkRecord, savePendingDispatchReason, saveRecord, saveReturnReason, saveStock, saveTaskDetails, saveWarehouseZone, startManagement } from "@/lib/logistics-store";
 import { saveShiftNotice } from "@/lib/logistics-store";
 import { isNoveltyCase, linkedNoveltyCases, manualNoveltyMarker, noveltySourceLabel, reportedNovelties } from "@/lib/novelty-management";
 import { sourceIds, syncLogistics, type SourceId } from "@/lib/logistics-sync";
@@ -389,6 +389,26 @@ export async function registerReturnReason(form: FormData) {
   query.set("guia", guide);
   query.set("aviso", saved ? "motivo-devolucion-guardado" : "invalido");
   redirect("/?" + query + "#expediente-guia");
+}
+
+export async function registerPendingDispatchReason(form: FormData) {
+  const actor = await requireModule("guias");
+  const guide = field(form, "guia");
+  const reason = field(form, "reason").replace(/\r\n?/g, "\n");
+  const query = new URLSearchParams({ modulo: "guias" });
+  for (const key of ["estado", "buscar", "fecha", "transportadora", "ciudad", "excluir", "estadoGuia", "pagina"]) {
+    const value = field(form, key);
+    if (value && value.length <= 120) query.set(key, value);
+  }
+  const validGuide = guideStorageKey.test(guide);
+  const detail = validGuide && form.get("detail") === "1";
+  if (detail) query.set("guia", guide);
+  const back = (notice: string) => "/?" + query + "&aviso=" + notice + (detail ? "#expediente-guia" : "#listado-guias");
+  if (!validGuide || !reason || reason.length > pendingDispatchReasonLimit || /\p{Cc}/u.test(reason.replace(/[\n\t]/g, ""))) redirect(back("invalido"));
+  const live = demo ? null : await findEffiTrackingGuide(guide, "").catch(() => null);
+  if (live && !isPendingDispatch(live)) redirect(back("guia-ya-despachada"));
+  const saved = await savePendingDispatchReason(guide, reason, actor);
+  redirect(back(saved ? "motivo-pendiente-guardado" : "guia-ya-despachada"));
 }
 
 export async function addOfficeObservation(form: FormData) {

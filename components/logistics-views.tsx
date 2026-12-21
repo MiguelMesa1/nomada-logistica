@@ -4,7 +4,7 @@ import {
   ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronDown, Circle, CircleAlert, ClipboardList, Clock3, GripVertical, Inbox, MapPin, Pencil, Play, Plus, UserRound,
   RotateCcw, ScanLine, Search, SlidersHorizontal, Trash2, Truck, XCircle,
 } from "lucide-react";
-import { createWorkRecord, deleteTask, editTask, registerReturnReason, resyncLogistics, takePqrsCase, updateWorkRecord } from "@/app/logistics-actions";
+import { createWorkRecord, deleteTask, editTask, registerPendingDispatchReason, registerReturnReason, resyncLogistics, takePqrsCase, updateWorkRecord } from "@/app/logistics-actions";
 import { ChangeQueue } from "@/components/change-queue";
 import { EvidenceInput } from "@/components/evidence-input";
 import { TaskBoardDrag } from "@/components/task-board-drag";
@@ -16,7 +16,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { WarehouseMap } from "@/components/warehouse-map";
 import { GuidePackageDetails } from "@/components/guide-package-details";
 import { destinationKey } from "@/lib/destination-coverage";
-import { boardGuideDeparture, canManageAssignedCase, guideStatusDuration, isTaskArea, taskAreaLabel, taskAreas, taskCompletedAt, taskCompletionStaysOnBoard } from "@/lib/logistics";
+import { boardGuideDeparture, canManageAssignedCase, guideRemissionNumber, guideStatusDuration, isPendingDispatch, isTaskArea, pendingDispatchReasonLimit, taskAreaLabel, taskAreas, taskCompletedAt, taskCompletionStaysOnBoard } from "@/lib/logistics";
 import { guideStatusFilter, guideStatusOptions, type GuideModule, type GuidePage } from "@/lib/guide-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -232,6 +232,28 @@ function ReturnReasonEditor({ guide, reason, query, inline = false }: { guide: G
   </details> : editor;
 }
 
+function PendingDispatchReason({ guide, record, context, detail = false, editable = true }: {
+  guide: Guide; record?: WorkRecord; context: Record<string, string>; detail?: boolean; editable?: boolean;
+}) {
+  return <section className="pending-dispatch-reason" aria-label={"Motivo del pendiente de la guía " + guide.number}>
+    <strong className="pending-dispatch-label">Motivo del pendiente</strong>
+    {record ? <><p className="pending-dispatch-text">{record.detail}</p>
+      <small className="muted">{record.author} · {stamp(record.updated)}</small></> :
+      <p className="pending-dispatch-missing">Sin motivo registrado</p>}
+    {editable ? <details key={record?.updated} className="pending-dispatch-editor">
+      <summary aria-label={(record ? "Editar motivo" : "Registrar motivo") + " de la guía " + guide.number}><Pencil size={14} aria-hidden="true" />{record ? "Editar motivo" : "Registrar motivo"}</summary>
+      <form action={registerPendingDispatchReason}>
+        <input type="hidden" name="guia" value={guide.id} />
+        {detail ? <input type="hidden" name="detail" value="1" /> : null}
+        {Object.entries(context).map(([name, value]) => value ? <input key={name} type="hidden" name={name} value={value} /> : null)}
+        <label>¿Por qué sigue pendiente?<textarea name="reason" rows={3} maxLength={pendingDispatchReasonLimit} required defaultValue={record?.detail}
+          placeholder="Ej. Falta un producto, pendiente de confirmación del cliente…" /></label>
+        <PendingSubmit label="Guardar motivo" />
+      </form>
+    </details> : null}
+  </section>;
+}
+
 export function GuideView({ module, data, page, query, classifications, showTracking, trackingResult, dispatchAt, today }: {
   module: GuideModule; data: LogisticsData; page: GuidePage; query: URLSearchParams;
   classifications: WorkRecord[]; showTracking?: boolean; trackingResult?: ReactNode; dispatchAt?: string | null; today: string;
@@ -250,11 +272,17 @@ export function GuideView({ module, data, page, query, classifications, showTrac
   const context = { ...filters, ...noveltyView, estado: filter, pagina: query.get("pagina") ?? "" };
   const tracking = module === "seguimiento";
   const returns = module === "devoluciones";
-  const reasonsByGuide = new Map(classifications.map(({ guide, state }) => [guide, state]));
-  const reasonLink = (guide: Guide) => <ReturnReasonEditor guide={guide} reason={reasonsByGuide.get(guide.id)} query={query} inline />;
+  const reasonsByGuide = new Map(classifications.map((record) => [record.guide, record]));
+  const reasonLink = (guide: Guide) => <ReturnReasonEditor guide={guide} reason={reasonsByGuide.get(guide.id)?.state} query={query} inline />;
   const useGlobalStatus = tracking || module === "guias";
   const boardDate = module === "guias" ? today : undefined;
   const dispatched = module === "guias" && filter === "despachadas";
+  const pendingReason = (guide: Guide, detail = false) => {
+    if (module !== "guias") return null;
+    const editable = !dispatched && isPendingDispatch(guide);
+    const record = reasonsByGuide.get(guide.id);
+    return editable || detail && record ? <PendingDispatchReason guide={guide} record={record} context={context} detail={detail} editable={editable} /> : null;
+  };
   const showGuideDates = Boolean(boardDate || tracking);
   const departure = (guide: Guide) => dispatched ? guideDispatchDate(guide) : showGuideDates ? boardGuideDeparture(guide) : guide.shipped;
   const creation = (guide: Guide) => showGuideDates ? stamp(guide.created) : calendarDate(guide.created);
@@ -319,6 +347,7 @@ export function GuideView({ module, data, page, query, classifications, showTrac
     {!tracking && selected ? <Card className="log-guide-detail" id="expediente-guia" tabIndex={-1}>
       <CardHeader><div><CardTitle>Expediente {selected.number}</CardTitle><CardDescription>{selected.carrier || "Transportadora sin identificar"} · {selected.city || "Destino sin identificar"}</CardDescription></div><GuideBadge guide={selected} global={useGlobalStatus} boardDate={boardDate} /></CardHeader>
       <CardContent>
+        {pendingReason(selected, true)}
         <Suspense key={selected.id} fallback={<p className="muted" role="status">Consultando datos del paquete…</p>}>
           <GuidePackageDetails guide={selected} />
         </Suspense>
@@ -341,15 +370,17 @@ export function GuideView({ module, data, page, query, classifications, showTrac
     <Card id="listado-guias" className="log-guide-list" tabIndex={-1}>
       <CardHeader><div><CardTitle>{tracking ? (filtersCount ? "Listado de guías" : "Todas las guías") : module === "guias" ? guideGroups.find((group) => group.key === filter && group.key !== "")?.label ?? "Listado de guías" : labels[module]}</CardTitle><CardDescription>{dispatched && dispatchAt ? "Consulta de despachos en Effi · " + stamp(dispatchAt) : data.effi?.at ? "Último corte Effi · " + stamp(data.effi.at) : "Sin carga de Effi"}{!tracking && filters.buscar ? " · Búsqueda: " + filters.buscar : ""}</CardDescription></div>{!dispatched || dispatchAt !== null ? <span className="tag">{number(total)} {total === 1 ? "guía" : "guías"}</span> : null}</CardHeader>
       {rows.length ? <><div className="table-scroll log-guide-table" role="region" aria-label="Listado de guías" tabIndex={0}><table>
-        <thead><tr><th>Guía</th><th>{showGuideDates ? "Creación de la guía" : "Creación"}</th><th>Destino</th><th>Transportadora</th><th>{useGlobalStatus ? "Estado global Effi" : "Estado"}</th><th>{dispatched ? "Despacho" : showGuideDates ? "Salida registrada" : "Salida"}</th>{returns ? <th>Motivo</th> : null}</tr></thead>
-        <tbody>{rows.map((guide) => <tr key={guide.id}><td><GuideLink guide={guide} module={module} context={context} /></td><td>{creation(guide)}</td>
-          <td>{guide.city || "—"}</td><td>{guide.carrier || "—"}</td><td><GuideBadge guide={guide} global={useGlobalStatus} boardDate={boardDate} today={showGuideDates ? today : undefined} /></td><td>{departure(guide) ? calendarDate(departure(guide)) : showGuideDates ? <small className="muted">Sin salida confirmada</small> : "—"}</td>{returns ? <td>{reasonLink(guide)}</td> : null}</tr>)}</tbody>
+        <thead><tr><th>Guía</th>{module === "guias" ? <th>Número de remisión</th> : null}<th>{showGuideDates ? "Creación de la guía" : "Creación"}</th><th>Destino</th><th>Transportadora</th><th>{useGlobalStatus ? "Estado global Effi" : "Estado"}</th><th>{dispatched ? "Despacho" : showGuideDates ? "Salida registrada" : "Salida"}</th>{returns ? <th>Motivo</th> : null}</tr></thead>
+        <tbody>{rows.map((guide) => <tr key={guide.id}><td><GuideLink guide={guide} module={module} context={context} /></td>{module === "guias" ? <td className="mono">{guideRemissionNumber(guide) || "—"}</td> : null}<td>{creation(guide)}</td>
+          <td>{guide.city || "—"}</td><td>{guide.carrier || "—"}</td><td><GuideBadge guide={guide} global={useGlobalStatus} boardDate={boardDate} today={showGuideDates ? today : undefined} />{pendingReason(guide)}</td><td>{departure(guide) ? calendarDate(departure(guide)) : showGuideDates ? <small className="muted">Sin salida confirmada</small> : "—"}</td>{returns ? <td>{reasonLink(guide)}</td> : null}</tr>)}</tbody>
       </table></div>
       <ul className="log-guide-cards" aria-label="Listado de guías">
         {rows.map((guide) => <li key={guide.id}>
           <div><GuideLink guide={guide} module={module} context={context} /><GuideBadge guide={guide} global={useGlobalStatus} boardDate={boardDate} today={showGuideDates ? today : undefined} /></div>
+          {module === "guias" ? <small>Remisión <strong className="mono">{guideRemissionNumber(guide) || "—"}</strong></small> : null}
           <p>{guide.city || "Destino sin identificar"} · {guide.carrier || "Transportadora sin identificar"}</p>
           <small>Creación {creation(guide)}{departure(guide) ? (dispatched ? " · Despacho " : " · Salida ") + calendarDate(departure(guide)) : showGuideDates ? " · Sin salida confirmada" : ""}</small>
+          {pendingReason(guide)}
           {returns ? reasonLink(guide) : null}
         </li>)}
       </ul></> : <div className="log-empty">

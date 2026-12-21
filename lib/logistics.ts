@@ -58,11 +58,19 @@ export const canManagePackingErrors = (role: LogisticsRole) => role === "adminis
 export type Guide = {
   id: string; number: string; created: string; shipped: string; final: string;
   city: string; origin?: string; carrier: string; status: string; state: string; active: boolean; pending: boolean;
-  relation: string; reference: string; returnNumber: string; officeSince?: string; expectedDelivery?: string; dispatchDate?: string; hasGuideNumber?: boolean;
+  relation: string; reference: string; remissionNumber?: string; returnNumber: string; officeSince?: string; expectedDelivery?: string; dispatchDate?: string; hasGuideNumber?: boolean;
   stateSince?: string; stateSinceEstimated?: boolean; dispatchRelation?: string;
   recipient?: { name: string; phone: string; secondPhone: string };
 };
 export type StockItem = { id: string; name: string; unit: string; quantity: number; minimum: number };
+
+export function guideRemissionNumber(guide: Pick<Guide, "reference" | "remissionNumber">) {
+  if (guide.remissionNumber !== undefined) return guide.remissionNumber;
+  const reference = guide.reference.trim();
+  const document = /^(?:nota de )?remisi[oó]n(?: de venta)?\s+(?:(\S+)\s+)?(\d+)$/i.exec(reference);
+  if (document) return [document[1], document[2]].filter(Boolean).join("-");
+  return /^RM-\d+$/i.test(reference) ? reference : "";
+}
 export type WorkRecord = {
   id: string; type: string; title: string; state: string; guide: string; detail: string;
   due: string; priority: string; assigned: string; value: number; review: string;
@@ -161,6 +169,8 @@ export const warehouseErrorReason = "Error de bodega";
 export const returnReasons = ["Rechazo en puerta", "Cliente ausente", "Dirección errada", "Producto equivocado", "Daño en tránsito", warehouseErrorReason, "Otro motivo"] as const;
 export const unclassifiedReturn = "sin-clasificar";
 export const returnReasonType = "devolucion:motivo";
+export const pendingDispatchReasonType = "guia:motivo-pendiente";
+export const pendingDispatchReasonLimit = 500;
 export const isReturnReason = (value: string) => returnReasons.some((reason) => reason === value);
 export const changeReasons = ["Otro motivo", ...returnReasons.filter((reason) => reason !== "Otro motivo")];
 export const packingErrorRecordType = "error:cambio";

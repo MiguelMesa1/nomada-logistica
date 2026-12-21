@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { demoGuidePage, guidePageRequest } from "../lib/guide-page.ts";
-import { boardGuideDeparture, guideStatusDuration, guideWithStatusDates, type Guide } from "../lib/logistics.ts";
+import { boardGuideDeparture, guideRemissionNumber, guideStatusDuration, guideWithStatusDates, type Guide } from "../lib/logistics.ts";
 
 const date = "2026-11-20";
 const guides: Guide[] = Array.from({ length: 57 }, (_, index) => ({
@@ -9,6 +9,18 @@ const guides: Guide[] = Array.from({ length: 57 }, (_, index) => ({
   shipped: "", final: "", city: "Medellín", carrier: "Transportadora", status: "", state: "1",
   active: index !== 56, pending: true, relation: "", reference: "RM-" + index, returnNumber: "",
 }));
+
+test("La columna de remisión funciona con guías ya sincronizadas y distingue las facturas", () => {
+  assert.equal(guideRemissionNumber({ reference: "REMISIÓN DE VENTA 12345" }), "12345");
+  assert.equal(guideRemissionNumber({ reference: "Nota de remisión de venta RM 12345" }), "RM-12345");
+  assert.equal(guideRemissionNumber({ reference: "RM-12345" }), "RM-12345");
+  assert.equal(guideRemissionNumber({ reference: "FACTURA DE VENTA 12345" }), "");
+  assert.equal(guideRemissionNumber({ reference: "REMISIÓN DE VENTA 12345", remissionNumber: "RM-12345" }), "RM-12345");
+  assert.equal(guideRemissionNumber({ reference: "RM-12345", remissionNumber: "" }), "");
+  const legacy = { ...guides[0], reference: "REMISIÓN DE VENTA RM 12345" };
+  const result = demoGuidePage([legacy], guidePageRequest("guias", date, new URLSearchParams("buscar=RM-12345")));
+  assert.equal(result.rows.length, 1);
+});
 
 test("Las guías tienen un orden estable y el expediente se conserva fuera de la página", () => {
   const first = demoGuidePage(guides, guidePageRequest("guias", date, new URLSearchParams("guia=00")));

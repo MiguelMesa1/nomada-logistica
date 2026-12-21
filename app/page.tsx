@@ -25,7 +25,7 @@ import { CalcasView } from "@/components/calcas-view";
 import { OfficeNavigation, OfficeReports, officeGuideRecipient } from "@/components/office-operations";
 import { logisticsProfile } from "@/lib/logistics-auth";
 import { passwordMessages } from "@/lib/logistics-passwords";
-import { canAccess, guideStatusCode, guideWithStatusDates, labels, returnReasonType, sections, workflow, type Guide, type LogisticsProfile, type Module } from "@/lib/logistics";
+import { canAccess, guideStatusCode, guideWithStatusDates, labels, pendingDispatchReasonType, returnReasonType, sections, workflow, type Guide, type LogisticsProfile, type Module } from "@/lib/logistics";
 import { logisticsAudit, logisticsData, logisticsGuideDashboard, logisticsGuidePage, logisticsRecords, logisticsSources, logisticsUsers, logisticsWarehousePlan } from "@/lib/logistics-store";
 import { bogotaDate } from "@/lib/format";
 import { demo } from "@/lib/store";
@@ -82,6 +82,8 @@ const messages: Record<string, string> = {
   "error-desde-cambios": "Selecciona «Error de bodega» al registrar un cambio en Movimientos trans.",
   "cambio-error-guardado": "Cambio guardado y registrado en Errores de empaque.",
   "motivo-devolucion-guardado": "Motivo de devolución actualizado.",
+  "motivo-pendiente-guardado": "Motivo del pendiente actualizado.",
+  "guia-ya-despachada": "La guía ya no está pendiente de despacho o no está disponible.",
   "zona-guardada": "Zona y productos actualizados.",
   "tarea-editada": "Tarea actualizada.",
   "tarea-movida": "Tarea movida a la etapa seleccionada.",
@@ -265,8 +267,10 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     ? logisticsData(module === "devoluciones" ? [...eventTypes, returnReasonType] : eventTypes,
       { ...dataOptions, guideRefs: [page.selected.id, page.selected.number].filter(Boolean) })
     : logisticsData(types, dataOptions)) : logisticsData(types, dataOptions);
-  const returnReasons = module === "devoluciones" ? listRequest.then((page) => page?.rows.length
-    ? logisticsRecords([returnReasonType], { guideRefs: page.rows.map(({ id }) => id) }) : []) : [];
+  const guideReasons = module === "guias" || module === "devoluciones" ? listRequest.then((page) => {
+    const refs = [...(page?.rows ?? []).map(({ id }) => id), ...(page?.selected ? [page.selected.id] : [])];
+    return refs.length ? logisticsRecords([module === "guias" ? pendingDispatchReasonType : returnReasonType], { guideRefs: [...new Set(refs)] }) : [];
+  }) : [];
   const officeReference = query.get("retiro");
   const [data, guidePage, users, audit, warehousePlan, coverage, dispatches, returnChanges, classifications, recipient, dashboard] = await Promise.all([
     dataRequest,
@@ -278,7 +282,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     module === "destinos" ? enabledDestinationCarriers().then((enabled) => coverageForDestinations(query, enabled)) : null,
     module === "guias" ? dispatchRequest : null,
     module === "devoluciones" && canAccess(profile.role, "cambios") ? logisticsData(["cambios", "event:cambios"], { recordGuides: true }) : null,
-    returnReasons,
+    guideReasons,
     officeWork && query.get("nuevo") === "1" && officeReference ? officeGuideRecipient(officeReference) : undefined,
     homeGuides ? logisticsGuideDashboard(date) : null,
   ]);

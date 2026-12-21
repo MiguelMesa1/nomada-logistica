@@ -1,5 +1,5 @@
 import { guideKey, type Guide, type MasterKey } from "./logistics";
-import { effiRecipient } from "./effi-guide-detail";
+import { effiRecipient, guidePackageFromEffi } from "./effi-guide-detail";
 import { addDays, bogotaDate } from "./format";
 import { database } from "./store";
 import { readGoogleRanges } from "./google-sheets";
@@ -30,6 +30,7 @@ export function normalizeGuide(row: Record<string, unknown>, company: string, pe
     relation: [get("prefijo_relacion_despacho"), get("id_relacion_despacho")].filter(Boolean).join("-"),
     dispatchRelation: get("sucursal_relacion_despacho") && get("id_relacion_despacho") ? get("sucursal_relacion_despacho") + ":" + get("id_relacion_despacho") : undefined,
     reference: [get("tipo_trans_ref"), get("prefijo_ref"), get("id_ref")].filter(Boolean).join(" "),
+    remissionNumber: guidePackageFromEffi(row).remission?.number ?? "",
     returnNumber: get("guia_adicional"),
   };
 }

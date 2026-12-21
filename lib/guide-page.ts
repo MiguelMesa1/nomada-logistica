@@ -1,5 +1,5 @@
 import { guideCounts, guideDispatchDate, guideState, guideStatus, internalCarrierPattern, internalDispatchedStatus, isLocalDispatch, isPendingDispatch, isReturnReason, localDispatchPattern, returnReasonType, unclassifiedReturn, type Guide } from "./logistics.ts";
-import { guidePhoneSearch, guideRecipientMatches } from "./logistics.ts";
+import { guidePhoneSearch, guideRecipientMatches, guideRemissionNumber } from "./logistics.ts";
 
 export const guideModules = ["guias", "seguimiento", "novedades", "devoluciones"] as const;
 export type GuideModule = typeof guideModules[number];
@@ -60,7 +60,7 @@ export function demoGuidePage(guides: Guide[], request: GuidePageRequest, reason
     if (created && !guide.created.startsWith(created)) return false;
     if (exclude && isLocalDispatch(guide.city)) return false;
     return !search || module === "seguimiento" ||
-      [guide.number, guide.id, guide.reference, guide.returnNumber].join(" ").toLocaleLowerCase("es-CO").includes(search);
+      [guide.number, guide.id, guide.reference, guideRemissionNumber(guide), guide.returnNumber].join(" ").toLocaleLowerCase("es-CO").includes(search);
   });
   const counts = guideCounts(scoped, date);
   const filtered = scoped.filter((guide) => {
@@ -97,7 +97,7 @@ export const guideRecipientSearchSql = (term: string, phone: string) =>
   else strpos(regexp_replace(normalize(lower(coalesce(payload#>>'{recipient,name}','')),NFD), '[\u0300-\u036f]','','g'), ${term}) > 0 end`;
 const localDispatch = `${normalizedField("city")} ~ '${localDispatchPattern}'`;
 const internalCarrier = `${normalizedField("carrier")} ~ '${internalCarrierPattern}'`;
-const pending = `${active} and ${guideField("number")} <> '' and ${guideField("carrier")} <> ''
+export const pendingDispatchSql = `${active} and ${guideField("number")} <> '' and ${guideField("carrier")} <> ''
   and (payload->'hasGuideNumber') is distinct from 'false'::jsonb
   and ${guideField("state")} <> '4'
   and not (${internalCarrier})
@@ -106,8 +106,8 @@ const pending = `${active} and ${guideField("number")} <> '' and ${guideField("c
 const buckets = {
   creadas: `${active} and left(payload->>'created', 10) = $1`,
   despachadas: `${active} and dispatched`,
-  pendientes: `${pending} and left(payload->>'created', 10) = $1`,
-  arrastre: `${pending} and left(payload->>'created', 10) < $1`,
+  pendientes: `${pendingDispatchSql} and left(payload->>'created', 10) = $1`,
+  arrastre: `${pendingDispatchSql} and left(payload->>'created', 10) < $1`,
 } as const;
 
 export const guideDashboardSql = `with snapshot as not materialized (
@@ -150,7 +150,7 @@ export function guidePageSql(request: GuidePageRequest, dispatched: Guide[] = []
   if (exclude) {
     where.push(`not (${localDispatch})`);
   }
-  if (search && module !== "seguimiento") where.push(`strpos(lower(concat_ws(' ', payload->>'number', id, payload->>'reference', payload->>'returnNumber')), ${bind(search)}) > 0`);
+  if (search && module !== "seguimiento") where.push(`strpos(lower(concat_ws(' ', payload->>'number', id, payload->>'reference', payload->>'remissionNumber', replace(payload->>'reference',' ','-'), payload->>'returnNumber')), ${bind(search)}) > 0`);
   const tracking = module === "seguimiento" && search ? bind(search) : "";
   const recipient = tracking ? guideRecipientSearchSql(bind(search.normalize("NFD").replace(/\p{M}/gu, "")), bind(guidePhoneSearch(search))) : "";
   const exact = tracking ? `${tracking} in (lower(payload->>'number'),lower(id),lower(payload->>'reference'),lower(payload->>'returnNumber'))` : "";

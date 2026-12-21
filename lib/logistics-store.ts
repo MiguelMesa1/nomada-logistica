@@ -2,12 +2,12 @@ import { contactLabel, type ShiftItem, type ShiftNoticeType, type ShiftType } fr
 import { destinationCityKeys, destinationKey } from "./destination-coverage";
 import { cache } from "react";
 import { createHash, randomUUID } from "node:crypto";
-import { demoGuidePage, guideDashboardSql, guidePageRequest, guidePageSql, guideRecipientSearchSql, type GuideModule, type GuidePage } from "./guide-page";
+import { demoGuidePage, guideDashboardSql, guidePageRequest, guidePageSql, guideRecipientSearchSql, pendingDispatchSql, type GuideModule, type GuidePage } from "./guide-page";
 import { addDays, bogotaDate } from "./format";
 import { database, demo } from "./store";
 import { scheduleEvidenceCleanup, stageEvidence, type Evidence } from "./evidence-storage";
 import {
-  canManageAssignedCase, guideCounts, guidePhoneSearch, guideRecipientMatches, isNamedTaskAssignee, isOpenManagement, isPendingDispatch, isWarehouseTaskAssignee, matchesCaseSearch, packingErrorFromChange, returnReasonType, taskAssignees, unclassifiedReturn, warehouseErrorReason, workRecordFromRow, workRecordStorageType,
+  canManageAssignedCase, guideCounts, guidePhoneSearch, guideRecipientMatches, isNamedTaskAssignee, isOpenManagement, isPendingDispatch, isWarehouseTaskAssignee, matchesCaseSearch, packingErrorFromChange, pendingDispatchReasonType, returnReasonType, taskAssignees, unclassifiedReturn, warehouseErrorReason, workRecordFromRow, workRecordStorageType,
   type Guide, type LogisticsData, type LogisticsProfile, type MasterKey, type Source, type StockItem, type TaskDetails, type WorkRecord, type WorkRecordRow,
 } from "./logistics";
 import { warehousePlan, warehouseZoneRecordType, type WarehouseZoneEdit } from "./warehouse-plan";
@@ -374,6 +374,38 @@ export async function saveReturnReason(guide: string, reason: string, actor: Log
     returning guide
   ) insert into logistica.audit(actor,action,target)
   select $6,'Registró motivo de devolución',guide from saved`, [id, returnReasonType, state, actor.name, guide, actor.id])).rowCount);
+}
+
+export async function savePendingDispatchReason(guide: string, reason: string, actor: LogisticsProfile) {
+  if (demo) {
+    const data = fixture();
+    const match = data.guides.find((item) => item.id === guide && isPendingDispatch(item));
+    if (!match) return false;
+    const existing = data.records.find((row) => row.type === pendingDispatchReasonType && row.guide === guide);
+    if (existing?.detail === reason) return true;
+    const now = new Date().toISOString();
+    if (existing) Object.assign(existing, { detail: reason, author: actor.name, updated: now });
+    else data.records.unshift({ id: randomUUID(), type: pendingDispatchReasonType, title: match.number, guide, state: "Pendiente",
+      detail: reason, due: "", priority: "", assigned: "", value: 0, review: "", author: actor.name, at: now, updated: now });
+    data.audit.unshift({ actor: actor.name, action: "Registró motivo de guía pendiente", target: guide, at: now });
+    return true;
+  }
+  const id = createHash("sha256").update(pendingDispatchReasonType + ":" + guide).digest("hex").slice(0, 32);
+  const { rows: [result] } = await database().query<{ allowed: boolean }>(`with snapshot as materialized (
+    select id,payload,false as dispatched from logistica.guides where id=$5 for update
+  ), eligible as (
+    select id,payload from snapshot where ${pendingDispatchSql}
+  ), saved as (
+    insert into logistica.records as record(id,type,title,state,guide,detail,author)
+    select $1,$2,payload->>'number','Pendiente',id,$3,$4 from eligible
+    on conflict(id) do update set detail=excluded.detail,author=excluded.author,updated=now()
+    where record.type=$2 and record.guide=$5 and record.detail is distinct from excluded.detail
+    returning guide
+  ), audited as (
+    insert into logistica.audit(actor,action,target)
+    select $6,'Registró motivo de guía pendiente',guide from saved
+  ) select exists(select 1 from eligible) as allowed`, [id, pendingDispatchReasonType, reason, actor.name, guide, actor.id]);
+  return Boolean(result?.allowed);
 }
 
 export const logisticsSources = cache(async () => {

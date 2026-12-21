@@ -486,6 +486,18 @@ tbody tr:focus-within { background-color: rgb(147 224 211 / 8%); }
 .guide-meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px 15px; margin-bottom: 13px; }
 .guide-meta dt { font-size: 12px; color: var(--muted-foreground); }
 .guide-meta dd { margin: 3px 0; font-weight: 750; overflow-wrap: anywhere; }
+.pending-dispatch-reason { display: grid; gap: 5px; padding: 9px; margin-top: 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--control); min-width: 0; }
+.log-guide-table .pending-dispatch-reason { max-width: 260px; }
+.log-guide-detail .pending-dispatch-reason { margin: 0 0 14px; }
+.pending-dispatch-label { color: var(--muted-foreground); font-size: 11px; font-weight: 700; }
+.pending-dispatch-text { font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pending-dispatch-missing { color: #ffc477; font-size: 12px; font-weight: 700; }
+.pending-dispatch-reason small { color: var(--muted-foreground); font-size: 11px; overflow-wrap: anywhere; }
+.pending-dispatch-editor summary { display: flex; align-items: center; gap: 5px; width: fit-content; min-height: 32px; color: var(--primary); font-size: 12px; font-weight: 750; cursor: pointer; }
+.pending-dispatch-editor form { display: grid; gap: 6px; margin-top: 6px; }
+.pending-dispatch-editor textarea { width: 100%; min-width: 0; resize: vertical; }
+.pending-dispatch-editor .button { justify-self: start; min-height: 34px; }
+@media(max-width: 740px) { .pending-dispatch-editor textarea { font-size: 16px; } }
 .guide-package-details { border: 1px solid var(--border); border-radius: 12px; background: var(--control); padding: 14px; margin-bottom: 14px; min-width: 0; }
 .guide-package-details h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 15px; font-weight: 800; }
 .guide-package-details h4 { font-size: 13px; font-weight: 750; margin: 8px 0; }

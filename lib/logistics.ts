@@ -30,7 +30,7 @@ export function withActiveLogisticsRole(profile: LogisticsProfile, choice?: stri
 
 export const sections = {
   Inicio: ["inicio", "turno", "asistente"],
-  Bodega: ["guias", "errores", "insumos", "mapa", "tareas"],
+  Bodega: ["guias", "errores", "insumos", "calcas", "mapa", "tareas"],
   "Movimientos trans y logística": ["pqrs", "seguimiento", "novedades", "oficina", "cambios", "devoluciones", "alertas"],
   Recuperación: ["destinos"],
   Sistema: ["administracion"],
@@ -38,7 +38,7 @@ export const sections = {
 export type Module = typeof sections[keyof typeof sections][number] | "perfil";
 export const labels: Record<Module, string> = {
   turno: "Mi turno", inicio: "Inicio", asistente: "Logybot", guias: "Tablero de guías", errores: "Errores de empaque", insumos: "Insumos",
-  mapa: "Mapa de bodega", tareas: "Tareas diarias", pqrs: "Movimientos trans", seguimiento: "Seguimiento de guías",
+  mapa: "Mapa de bodega", calcas: "Conteo de calcas", tareas: "Tareas diarias", pqrs: "Movimientos trans", seguimiento: "Seguimiento de guías",
   novedades: "Novedades Effi", oficina: "Retiros en oficina", cambios: "Cambios de producto",
   alertas: "Alertas de guías",
   devoluciones: "Devoluciones", destinos: "Destinos contraentrega", administracion: "Administración", perfil: "Mi perfil",
@@ -49,7 +49,8 @@ const access: Record<Exclude<LogisticsRole, "administrador">, readonly Module[]>
   recuperacion: ["inicio", "destinos"],
 };
 export const canAccess = (role: LogisticsRole, module: Module) =>
-  module === "perfil" || (module === "asistente" && role !== "bodega") || role === "administrador" || access[role].includes(module);
+  module === "perfil" || module === "calcas" || (module === "asistente" && role !== "bodega") || role === "administrador" || access[role].includes(module);
+export const canManageCalcas = (role: LogisticsRole) => role === "administrador" || role === "bodega";
 export const canSyncLogisticsSource = (role: LogisticsRole, source: "effi" | "master") =>
   role === "administrador" || role === "pqrs" && source === "effi";
 export const canManagePackingErrors = (role: LogisticsRole) => role === "administrador" || role === "pqrs";

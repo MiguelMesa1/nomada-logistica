@@ -16,7 +16,7 @@ import type { SourceId } from "@/lib/logistics-sync";
 import { demo } from "@/lib/store";
 
 const icons = {
-  turno: ClipboardCheck, alertas: Bell, inicio: House, asistente: MessageSquare, guias: LayoutDashboard, errores: TriangleAlert, insumos: Box, mapa: Map, tareas: ClipboardCheck,
+  turno: ClipboardCheck, alertas: Bell, inicio: House, asistente: MessageSquare, guias: LayoutDashboard, errores: TriangleAlert, insumos: Box, calcas: ClipboardList, mapa: Map, tareas: ClipboardCheck,
   pqrs: ClipboardList, seguimiento: PackageSearch, novedades: Bell, oficina: Warehouse, cambios: ArrowRightLeft,
   devoluciones: RotateCcw, destinos: MapPin, administracion: Settings, perfil: UserRound,
 };

@@ -1417,3 +1417,26 @@ details[open] > summary .log-chevron { transform: rotate(180deg); }
 .destination-effectiveness li > strong { font-size: 24px; }
 .destination-effectiveness li[data-carrier-tone="0"] { border-color: #608999; background: #16292f; }
 .destination-effectiveness li[data-carrier-tone="1"] { border-color: #867143; background: #2d2619; }
+.calcas-toolbar .card-header { flex-wrap: wrap; }
+.calcas-filters { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto; gap: 10px; align-items: end; }
+.calcas-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%, 305px),1fr)); gap: 12px; }
+.calca-card .card-content { display: grid; gap: 14px; padding: 15px; }
+.calca-card-top { display: flex; gap: 13px; align-items: flex-start; min-width: 0; }
+.calca-picture { width: 100px; height: 100px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--control); }
+.calca-picture img { width: 100%; height: 100%; object-fit: contain; }
+.calca-placeholder { display: grid; place-items: center; color: var(--muted-foreground); }
+.calca-description { min-width: 0; display: grid; justify-items: start; gap: 5px; }
+.calca-description h3 { margin: 0; overflow-wrap: anywhere; font-size: 16px; }
+.calca-description a { display: inline-flex; align-items: center; gap: 5px; }
+.calca-quantity { display: flex; align-items: baseline; gap: 7px; border-top: 1px solid var(--border); padding-top: 10px; }
+.calca-quantity strong { font-size: 30px; font-variant-numeric: tabular-nums; margin-inline-start: auto; color: var(--primary); }
+.calca-counter { display: grid; grid-template-columns: 52px minmax(0,1fr) 52px; align-items: end; gap: 8px; }
+.calca-counter .button { min-height: 45px; padding: 0; }
+.calca-step { display: grid; gap: 3px; text-align: center; font-size: 11px; color: var(--muted-foreground); }
+.calca-step input { text-align: center; min-height: 45px; font-size: 16px; }
+.calca-status { grid-column: 1/-1; color: var(--muted-foreground); }
+@media (max-width: 600px) {
+  .calcas-filters { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  .calcas-filters label:first-of-type { grid-column: 1/-1; }
+  .calca-picture { width: 88px; height: 88px; }
+}

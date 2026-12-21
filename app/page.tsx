@@ -20,6 +20,7 @@ import { coverageForDestinations, enabledDestinationCarriers } from "@/lib/desti
 import { guideModules } from "@/lib/guide-page";
 import { AdminView, DestinationsView, GuideView, LogisticsHome, MapView, TrackingExpedient, WorkView } from "@/components/logistics-views";
 import { StockView } from "@/components/stock-view";
+import { CalcasView } from "@/components/calcas-view";
 import { OfficeNavigation, OfficeReports, officeGuideRecipient } from "@/components/office-operations";
 import { logisticsProfile } from "@/lib/logistics-auth";
 import { passwordMessages } from "@/lib/logistics-passwords";
@@ -38,6 +39,7 @@ const descriptions: Record<Module, string> = {
   guias: "Consulta los despachos de hoy y las guías pendientes de días anteriores.",
   errores: "Se registran automáticamente cuando el motivo de un cambio en Movimientos trans es «Error de bodega».",
   insumos: "Consulta las existencias de bodega y registra entradas y salidas.",
+  calcas: "Consulta las referencias, sus fotos y existencias de calcas.",
   mapa: "Zonas, estanterías y posiciones de bodega.",
   tareas: "Actividades del turno, prioridades y vencimientos.",
   pqrs: "Radicados, gestiones, evidencias y soluciones.",
@@ -223,6 +225,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
   profile: LogisticsProfile; module: Module; query: URLSearchParams; date: string; admin: boolean; notice: string;
   assistantInHeader: boolean; showAssistant: boolean; assistantEnabled: boolean;
 }) {
+  if (module === "calcas") return <CalcasView profile={profile} query={query} />;
   if (module === "turno") return <Suspense fallback={<TrackingLoading>Cargando pendientes del turno…</TrackingLoading>}>
     <ShiftInbox profile={profile} query={query} />
   </Suspense>;

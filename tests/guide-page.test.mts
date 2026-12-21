@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { demoGuidePage, guidePageRequest } from "../lib/guide-page.ts";
-import { boardGuideDeparture, guideRemissionNumber, guideStatusDuration, guideWithStatusDates, type Guide } from "../lib/logistics.ts";
+import { boardGuideDeparture, guideRemissionNumber, guideStatusDuration, guideWithStatusDates, isPriorPendingDispatch, type Guide } from "../lib/logistics.ts";
 
 const date = "2026-11-20";
 const guides: Guide[] = Array.from({ length: 57 }, (_, index) => ({
@@ -60,6 +60,14 @@ test("Pendientes exige guía externa sin relación y respeta la salida local", (
   assert.deepEqual(backlog.rows.map(({ id }) => id), ["08"]);
   assert.equal(pending.counts.today, 2);
   assert.equal(pending.counts.backlog, 1);
+});
+
+test("El motivo de pendiente corresponde únicamente a guías de días anteriores sin despacho", () => {
+  const prior = { ...guides[0], created: "2026-11-19T10:00:00-05:00" };
+  assert.equal(isPriorPendingDispatch(prior, date), true);
+  assert.equal(isPriorPendingDispatch(guides[0], date), false);
+  assert.equal(isPriorPendingDispatch({ ...prior, relation: "RD-22" }, date), false);
+  assert.equal(isPriorPendingDispatch({ ...prior, state: "4" }, date), false);
 });
 
 test("Seguimiento abre el expediente buscado y conserva todas las guías debajo", () => {

@@ -16,7 +16,7 @@ import { PendingSubmit } from "@/components/pending-submit";
 import { WarehouseMap } from "@/components/warehouse-map";
 import { GuidePackageDetails } from "@/components/guide-package-details";
 import { destinationKey } from "@/lib/destination-coverage";
-import { boardGuideDeparture, canManageAssignedCase, guideRemissionNumber, guideStatusDuration, isPendingDispatch, isTaskArea, pendingDispatchReasonLimit, taskAreaLabel, taskAreas, taskCompletedAt, taskCompletionStaysOnBoard } from "@/lib/logistics";
+import { boardGuideDeparture, canManageAssignedCase, guideRemissionNumber, guideStatusDuration, isPriorPendingDispatch, isTaskArea, pendingDispatchReasonLimit, taskAreaLabel, taskAreas, taskCompletedAt, taskCompletionStaysOnBoard } from "@/lib/logistics";
 import { guideStatusFilter, guideStatusOptions, type GuideModule, type GuidePage } from "@/lib/guide-page";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -232,15 +232,15 @@ function ReturnReasonEditor({ guide, reason, query, inline = false }: { guide: G
   </details> : editor;
 }
 
-function PendingDispatchReason({ guide, record, context, detail = false, editable = true }: {
-  guide: Guide; record?: WorkRecord; context: Record<string, string>; detail?: boolean; editable?: boolean;
+function PendingDispatchReason({ guide, record, context, detail = false }: {
+  guide: Guide; record?: WorkRecord; context: Record<string, string>; detail?: boolean;
 }) {
   return <section className="pending-dispatch-reason" aria-label={"Motivo del pendiente de la guía " + guide.number}>
     <strong className="pending-dispatch-label">Motivo del pendiente</strong>
     {record ? <><p className="pending-dispatch-text">{record.detail}</p>
       <small className="muted">{record.author} · {stamp(record.updated)}</small></> :
       <p className="pending-dispatch-missing">Sin motivo registrado</p>}
-    {editable ? <details key={record?.updated} className="pending-dispatch-editor">
+    <details key={record?.updated} className="pending-dispatch-editor">
       <summary aria-label={(record ? "Editar motivo" : "Registrar motivo") + " de la guía " + guide.number}><Pencil size={14} aria-hidden="true" />{record ? "Editar motivo" : "Registrar motivo"}</summary>
       <form action={registerPendingDispatchReason}>
         <input type="hidden" name="guia" value={guide.id} />
@@ -250,7 +250,7 @@ function PendingDispatchReason({ guide, record, context, detail = false, editabl
           placeholder="Ej. Falta un producto, pendiente de confirmación del cliente…" /></label>
         <PendingSubmit label="Guardar motivo" />
       </form>
-    </details> : null}
+    </details>
   </section>;
 }
 
@@ -278,10 +278,9 @@ export function GuideView({ module, data, page, query, classifications, showTrac
   const boardDate = module === "guias" ? today : undefined;
   const dispatched = module === "guias" && filter === "despachadas";
   const pendingReason = (guide: Guide, detail = false) => {
-    if (module !== "guias") return null;
-    const editable = !dispatched && isPendingDispatch(guide);
+    if (module !== "guias" || filter !== "arrastre" || !isPriorPendingDispatch(guide, today)) return null;
     const record = reasonsByGuide.get(guide.id);
-    return editable || detail && record ? <PendingDispatchReason guide={guide} record={record} context={context} detail={detail} editable={editable} /> : null;
+    return <PendingDispatchReason guide={guide} record={record} context={context} detail={detail} />;
   };
   const showGuideDates = Boolean(boardDate || tracking);
   const departure = (guide: Guide) => dispatched ? guideDispatchDate(guide) : showGuideDates ? boardGuideDeparture(guide) : guide.shipped;

@@ -7,7 +7,7 @@ import { addDays, bogotaDate } from "./format";
 import { database, demo } from "./store";
 import { scheduleEvidenceCleanup, stageEvidence, type Evidence } from "./evidence-storage";
 import {
-  canManageAssignedCase, guideCounts, guidePhoneSearch, guideRecipientMatches, isNamedTaskAssignee, isOpenManagement, isPendingDispatch, isWarehouseTaskAssignee, matchesCaseSearch, packingErrorFromChange, pendingDispatchReasonType, returnReasonType, taskAssignees, unclassifiedReturn, warehouseErrorReason, workRecordFromRow, workRecordStorageType,
+  canManageAssignedCase, guideCounts, guidePhoneSearch, guideRecipientMatches, isNamedTaskAssignee, isOpenManagement, isPendingDispatch, isPriorPendingDispatch, isWarehouseTaskAssignee, matchesCaseSearch, packingErrorFromChange, pendingDispatchReasonType, returnReasonType, taskAssignees, unclassifiedReturn, warehouseErrorReason, workRecordFromRow, workRecordStorageType,
   type Guide, type LogisticsData, type LogisticsProfile, type MasterKey, type Source, type StockItem, type TaskDetails, type WorkRecord, type WorkRecordRow,
 } from "./logistics";
 import { warehousePlan, warehouseZoneRecordType, type WarehouseZoneEdit } from "./warehouse-plan";
@@ -376,10 +376,10 @@ export async function saveReturnReason(guide: string, reason: string, actor: Log
   select $6,'Registró motivo de devolución',guide from saved`, [id, returnReasonType, state, actor.name, guide, actor.id])).rowCount);
 }
 
-export async function savePendingDispatchReason(guide: string, reason: string, actor: LogisticsProfile) {
+export async function savePendingDispatchReason(guide: string, reason: string, actor: LogisticsProfile, today: string) {
   if (demo) {
     const data = fixture();
-    const match = data.guides.find((item) => item.id === guide && isPendingDispatch(item));
+    const match = data.guides.find((item) => item.id === guide && isPriorPendingDispatch(item, today));
     if (!match) return false;
     const existing = data.records.find((row) => row.type === pendingDispatchReasonType && row.guide === guide);
     if (existing?.detail === reason) return true;
@@ -394,7 +394,7 @@ export async function savePendingDispatchReason(guide: string, reason: string, a
   const { rows: [result] } = await database().query<{ allowed: boolean }>(`with snapshot as materialized (
     select id,payload,false as dispatched from logistica.guides where id=$5 for update
   ), eligible as (
-    select id,payload from snapshot where ${pendingDispatchSql}
+    select id,payload from snapshot where ${pendingDispatchSql} and left(payload->>'created',10) < $7
   ), saved as (
     insert into logistica.records as record(id,type,title,state,guide,detail,author)
     select $1,$2,payload->>'number','Pendiente',id,$3,$4 from eligible
@@ -404,7 +404,7 @@ export async function savePendingDispatchReason(guide: string, reason: string, a
   ), audited as (
     insert into logistica.audit(actor,action,target)
     select $6,'Registró motivo de guía pendiente',guide from saved
-  ) select exists(select 1 from eligible) as allowed`, [id, pendingDispatchReasonType, reason, actor.name, guide, actor.id]);
+  ) select exists(select 1 from eligible) as allowed`, [id, pendingDispatchReasonType, reason, actor.name, guide, actor.id, today]);
   return Boolean(result?.allowed);
 }
 

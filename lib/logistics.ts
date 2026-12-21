@@ -247,6 +247,10 @@ export function isPendingDispatch(guide: Guide) {
     !guide.relation?.trim() && !guide.dispatchDate && !(isLocalDispatch(guide.city) && guide.shipped);
 }
 
+export function isPriorPendingDispatch(guide: Guide, today: string) {
+  return isPendingDispatch(guide) && guide.created.slice(0, 10) < today;
+}
+
 export function guideCounts(guides: Guide[], date: string) {
   const active = guides.filter((guide) => guide.active);
   const pending = active.filter(isPendingDispatch);

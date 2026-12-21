@@ -83,7 +83,7 @@ const messages: Record<string, string> = {
   "cambio-error-guardado": "Cambio guardado y registrado en Errores de empaque.",
   "motivo-devolucion-guardado": "Motivo de devolución actualizado.",
   "motivo-pendiente-guardado": "Motivo del pendiente actualizado.",
-  "guia-ya-despachada": "La guía ya no está pendiente de despacho o no está disponible.",
+  "guia-ya-despachada": "La guía no está disponible como pendiente de días anteriores.",
   "zona-guardada": "Zona y productos actualizados.",
   "tarea-editada": "Tarea actualizada.",
   "tarea-movida": "Tarea movida a la etapa seleccionada.",
@@ -267,7 +267,7 @@ async function renderModuleContent({ profile, module, query, date, admin, notice
     ? logisticsData(module === "devoluciones" ? [...eventTypes, returnReasonType] : eventTypes,
       { ...dataOptions, guideRefs: [page.selected.id, page.selected.number].filter(Boolean) })
     : logisticsData(types, dataOptions)) : logisticsData(types, dataOptions);
-  const guideReasons = module === "guias" || module === "devoluciones" ? listRequest.then((page) => {
+  const guideReasons = (module === "guias" && query.get("estado") === "arrastre") || module === "devoluciones" ? listRequest.then((page) => {
     const refs = [...(page?.rows ?? []).map(({ id }) => id), ...(page?.selected ? [page.selected.id] : [])];
     return refs.length ? logisticsRecords([module === "guias" ? pendingDispatchReasonType : returnReasonType], { guideRefs: [...new Set(refs)] }) : [];
   }) : [];

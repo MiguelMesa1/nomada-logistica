@@ -21,7 +21,7 @@ import { prepareEvidence } from "@/lib/evidence";
 import { createLogisticsAccount } from "@/lib/logistics-accounts";
 import { logisticsProfile } from "@/lib/logistics-auth";
 import { changeLogisticsPassword } from "@/lib/logistics-passwords";
-import { canAccess, canManagePackingErrors, canSyncLogisticsSource, changeReasons, isNamedTaskAssignee, isOpenManagement, isPendingDispatch, isReturnReason, pendingDispatchReasonLimit, profileNameMaxLength, roles, unclassifiedReturn, warehouseErrorReason, workflow, workPriorities, type Module, type WorkRecord } from "@/lib/logistics";
+import { canAccess, canManagePackingErrors, canSyncLogisticsSource, changeReasons, isNamedTaskAssignee, isOpenManagement, isPriorPendingDispatch, isReturnReason, pendingDispatchReasonLimit, profileNameMaxLength, roles, unclassifiedReturn, warehouseErrorReason, workflow, workPriorities, type Module, type WorkRecord } from "@/lib/logistics";
 import { changeRecord, claimManagement, changeUser, createStockItem, editStockItem, logisticsGuideById, logisticsRecords, removeStockItem, removeWorkRecord, savePendingDispatchReason, saveRecord, saveReturnReason, saveStock, saveTaskDetails, saveWarehouseZone, startManagement } from "@/lib/logistics-store";
 import { saveShiftNotice } from "@/lib/logistics-store";
 import { isNoveltyCase, linkedNoveltyCases, manualNoveltyMarker, noveltySourceLabel, reportedNovelties } from "@/lib/novelty-management";
@@ -405,9 +405,10 @@ export async function registerPendingDispatchReason(form: FormData) {
   if (detail) query.set("guia", guide);
   const back = (notice: string) => "/?" + query + "&aviso=" + notice + (detail ? "#expediente-guia" : "#listado-guias");
   if (!validGuide || !reason || reason.length > pendingDispatchReasonLimit || /\p{Cc}/u.test(reason.replace(/[\n\t]/g, ""))) redirect(back("invalido"));
+  const today = bogotaDate();
   const live = demo ? null : await findEffiTrackingGuide(guide, "").catch(() => null);
-  if (live && !isPendingDispatch(live)) redirect(back("guia-ya-despachada"));
-  const saved = await savePendingDispatchReason(guide, reason, actor);
+  if (live && !isPriorPendingDispatch(live, today)) redirect(back("guia-ya-despachada"));
+  const saved = await savePendingDispatchReason(guide, reason, actor, today);
   redirect(back(saved ? "motivo-pendiente-guardado" : "guia-ya-despachada"));
 }
 

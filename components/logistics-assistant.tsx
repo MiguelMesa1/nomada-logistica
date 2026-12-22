@@ -14,6 +14,7 @@ const examples: readonly [Module, string][] = [
   ["novedades", "¿Cuántas novedades pendientes hay?"],
   ["oficina", "¿Cuántas guías están pendientes de retiro en oficina?"],
   ["destinos", "Entregas de ayer por transportadora"],
+  ["destinos", "Pedidos a Bogotá en octubre"],
   ["guias", "Despachos de esta semana"],
   ["destinos", "¿Cómo consulto la cobertura contraentrega?"],
   ["destinos", "Envíos a Bogotá en el mes pasado"],

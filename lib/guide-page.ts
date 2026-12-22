@@ -10,7 +10,7 @@ const groupCounts = {
 type GuideGroup = keyof typeof groupCounts;
 type GuideCounts = ReturnType<typeof guideCounts>;
 
-export const guideStatusOptions = { ...guideStatus, [internalDispatchedStatus]: "Despachado", "sin-estado": "Sin estado global", anulada: "Anulada" };
+export const guideStatusOptions = { ...guideStatus, [internalDispatchedStatus]: "Despachado", "sin-estado": "Sin estado global" };
 export const guideStatusFilter = (value: string | null) => value && Object.hasOwn(guideStatusOptions, value) ? value : "";
 
 export type GuidePage = {
@@ -49,11 +49,11 @@ const moduleState = { novedades: "3", devoluciones: "5" } as const;
 export function demoGuidePage(guides: Guide[], request: GuidePageRequest, reasons = new Map<string, string>()): GuidePage {
   const { module, date, group, search, city, carrier, created, exclude, selectedId, returnMonth, returnReason, guideStatus } = request;
   const state = module === "novedades" || module === "devoluciones" ? moduleState[module] : "";
-  const scoped = guides.filter((guide) => {
+  const availableGuides = module === "guias" ? guides.filter((guide) => guide.active) : guides;
+  const scoped = availableGuides.filter((guide) => {
     if (state && (guide.state !== state || !guide.active)) return false;
-    if (guideStatus === "anulada" && guide.active) return false;
     const boardState = isLocalDispatch(guide.city) ? internalDispatchedStatus : guideState(guide);
-    if (guideStatus && guideStatus !== "anulada" && (!guide.active || (boardState || "sin-estado") !== guideStatus)) return false;
+    if (guideStatus && (!guide.active || (boardState || "sin-estado") !== guideStatus)) return false;
     if (returnMonth && (!guide.final.startsWith(returnMonth + "-") || guide.final > date)) return false;
     if (returnReason && (reasons.get(guide.id) || unclassifiedReturn) !== returnReason) return false;
     if ((city && city !== guide.city) || (carrier && carrier !== guide.carrier)) return false;
@@ -81,9 +81,9 @@ export function demoGuidePage(guides: Guide[], request: GuidePageRequest, reason
   return {
     counts, available: scoped.length, total, page, pages,
     rows: filtered.slice((page - 1) * guidePageSize, page * guidePageSize),
-    cities: [...new Set(guides.map((guide) => guide.city).filter(Boolean))].sort(),
-    carriers: [...new Set(guides.map((guide) => guide.carrier).filter(Boolean))].sort(),
-    selected: guides.find((guide) => guide.id === selectedId) ?? (hits.length === 1 ? hits[0] : null), matches: hits,
+    cities: [...new Set(availableGuides.map((guide) => guide.city).filter(Boolean))].sort(),
+    carriers: [...new Set(availableGuides.map((guide) => guide.carrier).filter(Boolean))].sort(),
+    selected: availableGuides.find((guide) => guide.id === selectedId) ?? (hits.length === 1 ? hits[0] : null), matches: hits,
   };
 }
 
@@ -130,11 +130,11 @@ export function guidePageSql(request: GuidePageRequest, dispatched: Guide[] = []
   const values: (string | number)[] = [date, request.page, guidePageSize, selectedId, JSON.stringify(dispatched)];
   const where: string[] = [];
   const bind = (value: string) => "$" + values.push(value);
+  if (module === "guias") where.push(active);
   if (module === "novedades" || module === "devoluciones") {
     where.push(active, `payload->>'state' = ${bind(moduleState[module])}`);
   }
-  if (guideStatus === "anulada") where.push(`payload->'active' = 'false'::jsonb`);
-  else if (guideStatus === "sin-estado") where.push(active, `coalesce(payload->>'state', '') = ''`, `not (${internalCarrier} or ${localDispatch})`);
+  if (guideStatus === "sin-estado") where.push(active, `coalesce(payload->>'state', '') = ''`, `not (${internalCarrier} or ${localDispatch})`);
   else if (guideStatus === internalDispatchedStatus) where.push(active, `(${localDispatch} or (coalesce(payload->>'state', '') = '' and ${internalCarrier}))`);
   else if (guideStatus) where.push(active, `payload->>'state' = ${bind(guideStatus)}`, `not (${localDispatch})`);
   if (returnMonth) where.push(`starts_with(payload->>'final', ${bind(returnMonth + "-")}) and payload->>'final' <= $1`);
@@ -155,7 +155,7 @@ export function guidePageSql(request: GuidePageRequest, dispatched: Guide[] = []
   const recipient = tracking ? guideRecipientSearchSql(bind(search.normalize("NFD").replace(/\p{M}/gu, "")), bind(guidePhoneSearch(search))) : "";
   const exact = tracking ? `${tracking} in (lower(payload->>'number'),lower(id),lower(payload->>'reference'),lower(payload->>'returnNumber'))` : "";
   const observedState = "case when payload ? 'stateSince' or observed is null then payload else payload || jsonb_build_object('stateSince',observed,'stateSinceEstimated',true) end";
-  const selected = `(select ${observedState} from available_guides where id = $4)`;
+  const selected = `(select ${observedState} from available_guides where id = $4${module === "guias" ? " and " + active : ""})`;
   const countColumn = group ? '"' + groupCounts[group] + '"' : "available";
   return {
     values,
@@ -187,7 +187,7 @@ export function guidePageSql(request: GuidePageRequest, dispatched: Guide[] = []
         coalesce(array_agg(carrier order by carrier) filter (where carrier <> ''), array[]::text[]) as carriers
       from (
         select payload->>'city' as city, payload->>'carrier' as carrier
-        from available_guides group by grouping sets ((payload->>'city'), (payload->>'carrier'))
+        from available_guides ${module === "guias" ? "where " + active : ""} group by grouping sets ((payload->>'city'), (payload->>'carrier'))
       ) as distinct_options
     )
     select jsonb_build_object('created', created, 'shipped', shipped, 'today', today, 'backlog', backlog) as counts,

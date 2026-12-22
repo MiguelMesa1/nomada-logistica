@@ -1,8 +1,8 @@
-import { assistantDispatchRows, assistantGuideRows, assistantNovelties, assistantRelations, monthlyCarrierGuides, openCarrierGuides, returnIndicator } from "./effi-insights";
+import { assistantDispatchRows, assistantGuideRows, assistantNovelties, assistantOrderRows, assistantRelations, monthlyCarrierGuides, openCarrierGuides, returnIndicator } from "./effi-insights";
 import { monitoredStates } from "./carrier-metrics";
-import { guideDispatchDate, guideStatus } from "./logistics";
+import { guideDispatchDate, guideRemissionNumber, guideStatus } from "./logistics";
 import { logisticsData, reportWorkStates } from "./logistics-store";
-import { formatReport, noveltyReportStates, type ReportPlan, type ReportRow } from "./logybot-reports";
+import { formatReport, noveltyReportStates, uniqueOrderRows, type ReportPlan, type ReportRow } from "./logybot-reports";
 import { demo } from "./store";
 
 export async function answerReport(plan: ReportPlan) {
@@ -28,7 +28,7 @@ export async function answerReport(plan: ReportPlan) {
       if (tipo === "relaciones") return Boolean(g.relation) && inRange(guideDispatchDate(g));
       if (tipo === "despachadas") return inRange(guideDispatchDate(g));
       if (tipo === "novedades") return g.state === "3" && inRange(g.created.slice(0,10));
-      return inRange(tipo === "creadas" ? g.created.slice(0,10) : g.shipped);
+      return inRange(tipo === "creadas" || tipo === "pedidos" ? g.created.slice(0,10) : g.shipped);
     });
     if (tipo === "relaciones") {
       const relations = new Map<string, ReportRow>();
@@ -38,11 +38,17 @@ export async function answerReport(plan: ReportPlan) {
         relations.set(g.relation,row);
       }
       rows = [...relations.values()];
-    } else rows = selected.map((g) => ({ ciudad:g.city, transportadora:g.carrier, estado:guideStatus[g.state] || g.status,
+    } else if (tipo === "pedidos") rows = uniqueOrderRows(selected.flatMap((g) => {
+      const remission = guideRemissionNumber(g);
+      return remission ? [{ key: g.id.split(":").slice(0, 2).join(":") + ":" + remission, created: g.created,
+        ciudad: g.city, transportadora: g.carrier }] : [];
+    }));
+    else rows = selected.map((g) => ({ ciudad:g.city, transportadora:g.carrier, estado:guideStatus[g.state] || g.status,
       motivo: tipo === "novedades" ? "Confirmación de dirección" : undefined }));
   } else if (tipo === "abiertas") rows = (await openCarrierGuides(hasta)).map((g) => ({ ciudad:g.city,transportadora:g.carrier,estado:guideStatus[g.state] }));
   else if (tipo === "envios") rows = (await monthlyCarrierGuides(desde,hasta)).map((g) => ({ciudad:g.city,transportadora:g.carrier,estado:guideStatus[g.state]}));
   else if (tipo === "despachadas") rows = await assistantDispatchRows(desde,hasta);
+  else if (tipo === "pedidos") rows = await assistantOrderRows(desde,hasta);
   else if (tipo === "novedades") {
     const states = plan.grupo === "estado" && !plan.estado ? Object.entries(noveltyReportStates) :
       [[plan.estado || "Pendiente de solución", noveltyReportStates[plan.estado] ?? "1"]];

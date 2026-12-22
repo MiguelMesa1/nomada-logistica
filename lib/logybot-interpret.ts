@@ -8,7 +8,7 @@ export async function interpretReport(question: string, previous: string, today:
     body: JSON.stringify({ model: await getLogybotModel(), store: false, max_output_tokens: 450, text: { format: reportFormat },
       instructions: "Interpreta preguntas de logística de Nómada. Devuelve un plan de lectura, nunca cifras. Fecha de Bogotá " + today +
         ". Catálogo " + JSON.stringify(reportTypes) + ". La pregunta anterior solo sirve para resolver referencias como «¿y ayer?»." +
-        " Para salidas usa despachadas (relación de despacho, salvo Bogotá y Soacha por fecha de envío); para envíos por fecha de envío usa envios. Entregas usa fecha de entrega. " +
+        " Para pedidos por ciudad y período usa pedidos (remisiones únicas vinculadas a guías vigentes creadas durante ese período). Para salidas usa despachadas (relación de despacho, salvo Bogotá y Soacha por fecha de envío); para envíos por fecha de envío usa envios. Entregas usa fecha de entrega. " +
         "Novedades cuenta las pendientes por fecha de registro. Errores se refiere exclusivamente a errores de empaque registrados. " +
         "Si dicen fallos o fallas sin distinguir empaque, novedades o devoluciones, usa aclarar. Para tasa oficial de devolución sin filtros usa tasa. " +
         "Resuelve desde/hasta inclusivos ISO para períodos expresos, incluido mes anterior y fechas relativas. Para un mes sin año usa su ocurrencia más reciente. " +

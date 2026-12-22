@@ -11,6 +11,7 @@ const carrierFilter = new RegExp(`\\b(?:con|por|de) (${carriers})\\b`);
 const groupFilter = /\b(?:por|segun) (ciudad|transportadora|estado|motivo|ruta)\b/;
 const noveltyState = /\b(?:pendientes? de aprobacion(?: de solucion)?|por aprobar|solucionad[ao]s?|resuelt[ao]s?|pendientes? de solucion|por resolver|pendientes?)\b/;
 const relationPhrase = /\brelaciones? de despacho\b/;
+const orders: [ReportType, RegExp] = ["pedidos", /\b(?:pedidos?|orden(?:es)? de venta|remision(?:es)?)\b/];
 const nouns: [ReportType, RegExp][] = [
   ["abiertas", /\b(?:guias? )?(?:en transito|en reparto|en novedad|en oficina|pendientes? de retiro(?: en oficina)?|por retirar(?: en oficina)?)\b/],
   ["tasa", /\btasa (?:oficial )?de devolucion(?:es)?\b/],
@@ -26,6 +27,7 @@ const nouns: [ReportType, RegExp][] = [
 
 function chosenMetrics(text: string) {
   const found = nouns.filter(([type, pattern]) => pattern.test(type === "despachadas" ? text.replace(relationPhrase, "") : text));
+  if (!found.length && orders[1].test(text)) return [orders];
   return found.some(([type]) => type === "abiertas") ? found.filter(([type]) => type !== "novedades") : found;
 }
 
@@ -92,7 +94,7 @@ export function simpleReport(question: string, today: string, previous = "") {
     /solucionad|resuelt/.test(noveltyFilter) ? "Solucionada" : "" :
     tipo !== "abiertas" ? "" : text.includes("en transito") ? "En tránsito" :
     text.includes("en reparto") ? "En reparto" : text.includes("en novedad") ? "Novedad" : "Disponible para retiro en oficina";
-  rest = rest.replace(/\b(?:cuant[oa]s?|cantidad|numero|cuenta|muestra(?:me)?|dime|hubo|hubieron|tuvimos|tenemos|hay|quedan|quedaron|se|las|los|la|el|en|de|del|durante|total|guias?|pedidos?|registrados|registradas|que|cual|es|fue|estan|actualmente|ahora|al momento|desglosad[oa]s?|agrupad[oa]s?|por favor|me puedes decir|dame)\b/g," ").trim();
+  rest = rest.replace(/\b(?:cuant[oa]s?|cantidad|numero|cuenta|muestra(?:me)?|dime|hubo|hubieron|tuvimos|tenemos|hay|quedan|quedaron|se|las|los|la|el|en|de|del|durante|total|guias?|pedidos?|registrad[oa]s?|registraron|realizad[oa]s?|realizaron|hicieron|que|cual|es|fue|fueron|estan|actualmente|ahora|al momento|desglosad[oa]s?|agrupad[oa]s?|por favor|me puedes decir|dame)\b/g," ").trim();
   if (rest) return null;
   return readReportPlan({tipo,desde,hasta,grupo:group?.[1] || "", ciudad,transportadora,estado,motivo:"",ruta:""},today);
 }

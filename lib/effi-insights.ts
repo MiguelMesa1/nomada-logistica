@@ -5,6 +5,7 @@ import { normalizeGuide } from "./logistics-sync";
 import { monitoredStates } from "./carrier-metrics";
 import { addDays, bogotaDate } from "./format";
 import { effiRecipient, formatEffiGuideDetail, guidePackageFromEffi, selectEffiGuide, selectEffiRemissionPackage, type GuidePackageInfo } from "./effi-guide-detail";
+import { uniqueOrderRows } from "./logybot-reports";
 import { canSolveEffiNovelty, confirmedEffiSolutions, effiSolutionCatalog, normalizeEffiNovelty, normalizeEffiSolution, noveltyId, readEffiSolutionReceipt,
   type EffiNovelty, type effiSolutionPayload } from "./effi-novelty";
 
@@ -72,6 +73,22 @@ export const assistantGuideRows = unstable_cache(async (type: "entregas" | "devu
     return date >= from && date <= to && (!final || g.state === params.est_guia_efficommerce);
   }).map((g) => ({ ciudad: g.city, transportadora: g.carrier, estado: guideStatus[g.state] || g.status }));
 }, ["logybot-guias-periodo-v1"], { revalidate: 300 });
+
+export const assistantOrderRows = unstable_cache(async (from: string, to: string) => {
+  const company = process.env.EFFI_COMPANY_ID ?? "";
+  if (!/^\d+$/.test(company)) throw new Error("Falta configurar Effi");
+  const rows = await listEffi("guia_transporte", { empresa: company, vigente: "1", desde: from, hasta: addDays(to, 1) + " 23:59:59" }, true);
+  const keys = rows.map((row) => rowKey(row.empresa, row.sucursal, row.id));
+  if (new Set(keys).size !== keys.length) throw new Error("Listado duplicado");
+  return uniqueOrderRows(rows.filter((row) => ownGuide(row, company) && string(row.t_trans_ref) === "4").flatMap((row) => {
+    const reference = guidePackageFromEffi(row).remission;
+    if (!reference) return [];
+    const guide = normalizeGuide(row, company);
+    const created = guide.created.slice(0, 10);
+    return created >= from && created <= to ? [{ key: rowKey(company, reference.branch, reference.id),
+      created: guide.created, ciudad: guide.city, transportadora: guide.carrier }] : [];
+  }));
+}, ["logybot-pedidos-remisiones-v1"], { revalidate: 300, tags: [effiTrackingCacheTag] });
 
 export const assistantNovelties = unstable_cache(async (from: string, to: string, state = "1") => {
   const empresa = process.env.EFFI_COMPANY_ID ?? "";

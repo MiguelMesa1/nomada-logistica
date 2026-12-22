@@ -26,11 +26,11 @@ test("Las guías tienen un orden estable y el expediente se conserva fuera de la
   const first = demoGuidePage(guides, guidePageRequest("guias", date, new URLSearchParams("guia=00")));
   const second = demoGuidePage(guides, guidePageRequest("guias", date, new URLSearchParams("pagina=999")));
   assert.equal(first.rows.length, 50);
-  assert.equal(first.total, 57);
+  assert.equal(first.total, 56);
   assert.equal(first.counts.today, 56);
   assert.equal(first.selected?.id, "00");
   assert.equal(second.page, 2);
-  assert.deepEqual([...first.rows, ...second.rows].map(({ id }) => id), guides.map(({ id }) => id).reverse());
+  assert.deepEqual([...first.rows, ...second.rows].map(({ id }) => id), guides.filter(({ active }) => active).map(({ id }) => id).reverse());
 });
 
 test("Filtra antes de contar y mantiene las opciones para cambiar de ciudad", () => {
@@ -111,7 +111,7 @@ test("Despachos usa la salida local y exige una relación para otras ciudades", 
   assert.equal(demoGuidePage(rows, { ...request, exclude: true }).total, 1);
 });
 
-test("El estado de la guía se combina con el grupo y separa las anuladas", () => {
+test("El estado de la guía se combina con el grupo y excluye las anuladas del tablero", () => {
   const rows = [
     { ...guides[0], state: "4", city: "Bogotá", shipped: date },
     { ...guides[1], state: "2", city: "Bogotá", shipped: date },
@@ -126,7 +126,10 @@ test("El estado de la guía se combina con el grupo y separa las anuladas", () =
   assert.deepEqual(local.rows.map(({ id }) => id), ["01", "00"]);
   assert.equal(local.counts.shipped, 2);
   const cancelled = demoGuidePage(rows, guidePageRequest("guias", date, new URLSearchParams("estadoGuia=anulada")));
-  assert.deepEqual(cancelled.rows.map(({ id }) => id), ["02"]);
+  assert(!cancelled.rows.some(({ id }) => id === "02"));
+  assert.equal(cancelled.total, 5);
+  assert.equal(demoGuidePage(rows, guidePageRequest("guias", date, new URLSearchParams("guia=02"))).selected, null);
+  assert.equal(demoGuidePage(rows, guidePageRequest("seguimiento", date, new URLSearchParams("guia=02"))).selected?.id, "02");
   const carrierCancelled = demoGuidePage(rows, guidePageRequest("guias", date, new URLSearchParams("estadoGuia=7")));
   assert.deepEqual(carrierCancelled.rows.map(({ id }) => id), ["04"]);
   const noStatus = demoGuidePage(rows, guidePageRequest("guias", date, new URLSearchParams("estadoGuia=sin-estado")));
@@ -192,5 +195,5 @@ test("Nómada Moto aparece como Despachado cuando Effi no informa un estado", ()
   assert.deepEqual(withStatus("despachado"), ["00"]);
   assert.deepEqual(withStatus("sin-estado"), ["01"]);
   assert.deepEqual(withStatus("4"), ["02"]);
-  assert.deepEqual(withStatus("anulada"), ["03"]);
+  assert(!withStatus("anulada").includes("03"));
 });

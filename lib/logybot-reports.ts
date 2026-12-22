@@ -7,6 +7,7 @@ export const reportTypes = {
   despachadas: ["guias", "Guías despachadas"],
   entregas: ["destinos", "Guías entregadas por fecha de entrega"],
   creadas: ["guias", "Guías vigentes por fecha de creación"],
+  pedidos: ["destinos", "Pedidos con guía vigente creada en el período"],
   envios: ["destinos", "Guías vigentes por fecha de envío"],
   novedades: ["novedades", "Novedades pendientes registradas"],
   errores: ["errores", "Errores de empaque registrados"],
@@ -28,7 +29,7 @@ export const noveltyReportStates: Record<string, string> = {
 const fields: Record<ReportType, readonly Dimension[]> = {
   abiertas: ["ciudad","transportadora","estado"], tasa: [],
   despachadas: ["ciudad", "transportadora"], entregas: ["ciudad", "transportadora"], devueltas: ["ciudad", "transportadora"],
-  creadas: ["ciudad", "transportadora", "estado"], envios: ["ciudad", "transportadora", "estado"],
+  creadas: ["ciudad", "transportadora", "estado"], pedidos: ["ciudad", "transportadora"], envios: ["ciudad", "transportadora", "estado"],
   novedades: ["ciudad", "transportadora", "motivo", "estado"], errores: ["estado"], pqrs: ["estado"], cambios: ["estado"], relaciones: ["ruta"],
 };
 const textFields = ["desde","hasta", ...dimensions];
@@ -41,6 +42,16 @@ export const reportFormat = {
 } as const;
 
 export const reportClarification = "¿Qué quieres medir y en qué período? Puedo distinguir entregas, novedades de transportadora, devoluciones, errores de empaque, cambios y casos de Movimientos trans. Por ejemplo: «Entregas de ayer por transportadora».";
+
+export function uniqueOrderRows(rows: readonly { key: string; created: string; ciudad: string; transportadora: string }[]): ReportRow[] {
+  const orders = new Map<string, typeof rows[number]>();
+  for (const row of rows) {
+    if (!row.key) continue;
+    const current = orders.get(row.key);
+    if (!current || row.created > current.created) orders.set(row.key, row);
+  }
+  return [...orders.values()].map(({ ciudad, transportadora }) => ({ ciudad, transportadora }));
+}
 
 export function readReportPlan(raw: unknown, today: string) {
   if (!raw || typeof raw !== "object") return null;
@@ -70,7 +81,7 @@ function matches(value: string, wanted: string, dimension: Dimension) {
   if (dimension === "transportadora") return carrierKey(value) === carrierKey(wanted);
   const v = normalized(value), w = normalized(wanted);
   const alias = (name: string) => ({abiertos:"abierto",cerrados:"cerrado",corregidos:"corregido",detectados:"detectado",entregadas:"entregada a destino", "en oficina":"disponible para retiro en oficina", "en novedad":"novedad"} as Record<string,string>)[name] ?? name;
-  return alias(v) === alias(w) || (dimension === "ciudad" && w === "bogota" && v.startsWith("bogota d c"));
+  return alias(v) === alias(w) || (dimension === "ciudad" && /^bogota(?: d c)?$/.test(w) && (v === "bogota" || v.startsWith("bogota d c")));
 }
 
 export function formatReport(plan: ReportPlan, rows: ReportRow[], source: string) {
@@ -80,6 +91,7 @@ export function formatReport(plan: ReportPlan, rows: ReportRow[], source: string
   const lines = [title + ": " + selected.length.toLocaleString("es-CO") + ".",
     [plan.desde === plan.hasta ? plan.desde : plan.desde + " al " + plan.hasta, ...filters.map((d) => d + " · " + plan[d])].join(" | ")];
   if (plan.tipo === "relaciones") lines.push("Documentos de esta empresa en las relaciones: " + selected.reduce((n, r) => n + (r.documentos ?? 0), 0) + ".");
+  if (plan.tipo === "pedidos") lines.push("Cada remisión de venta se cuenta una vez, usando el destino de su guía vigente más reciente creada en ese período.");
   if (plan.grupo && selected.length) {
     const groups = new Map<string, number>();
     for (const row of selected) { const name = row[plan.grupo] || "Sin dato"; groups.set(name,(groups.get(name) ?? 0) + 1); }

@@ -1,10 +1,27 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { continueLogisticsQuestion, simpleReport } from "../lib/logybot-simple-report.ts";
-import { formatReport, readReportPlan, reportTypes } from "../lib/logybot-reports.ts";
+import { formatReport, readReportPlan, reportTypes, uniqueOrderRows } from "../lib/logybot-reports.ts";
 import { canAccess } from "../lib/logistics.ts";
 
 const today = "2026-11-30";
+test("Interpreta pedidos por destino y mes en lenguaje natural, sin duplicar remisiones", () => {
+  for (const question of ["Pedidos a bogota en octubre", "Cuantos pedidos hubieron a bogotá en octubre", "Cuántos pedidos hubo para Bogotá en octubre"]) {
+    const plan = simpleReport(question, today);
+    assert.ok(plan && typeof plan === "object", question);
+    assert.deepEqual([plan.tipo, plan.ciudad, plan.desde, plan.hasta], ["pedidos", "bogota", "2026-10-01", "2026-10-31"]);
+    const rows = uniqueOrderRows([
+      { key: "1:1:1", created: "2026-10-03", ciudad: "Bogotá D.C.", transportadora: "TCC" },
+      { key: "1:1:1", created: "2026-10-04", ciudad: "Bogotá", transportadora: "Coordinadora" },
+      { key: "1:2:1", created: "2026-10-04", ciudad: "Bogotá", transportadora: "TCC" },
+      { key: "1:1:2", created: "2026-10-05", ciudad: "Soacha", transportadora: "TCC" },
+    ]);
+    assert.match(formatReport(plan, rows, "Effi"), /período: 2\./);
+  }
+  const follow = simpleReport("¿Y a Medellín?", today, "Pedidos a Bogotá en octubre");
+  assert.ok(follow && typeof follow === "object");
+  assert.equal(follow.ciudad, "medellin");
+});
 test("Acepta semanas, últimos días, fechas explícitas y estados de novedades", () => {
   const now = "2026-12-09";
   const cases = [
